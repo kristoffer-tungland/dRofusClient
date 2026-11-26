@@ -44,6 +44,8 @@ public sealed class FieldCatalog
         "Occurrence" => typeof(Occurence),
         "Room" => typeof(Room),
         "System" => typeof(SystemInstance),
+        "RoomTemplate" => typeof(RoomTemplates.RoomTemplate),
+        "RoomFunction" => typeof(RoomFunctions.RoomFunction),
         _ => null
     };
 

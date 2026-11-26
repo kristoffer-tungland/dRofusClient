@@ -348,7 +348,9 @@ public sealed partial class DrofusService(IdRofusClient client, ServerSettings s
             "items" => (dRofusType.Items, "Item"),
             "occurrences" => (dRofusType.Occurrences, "Occurrence"),
             "rooms" => (dRofusType.Rooms, "Room"),
-            _ => throw new McpException("Entity must be items, occurrences or rooms.")
+            "roomtemplates" => (dRofusType.RoomTemplates, "RoomTemplate"),
+            "roomfunctions" => (dRofusType.RoomFunctions, "RoomFunction"),
+            _ => throw new McpException("Entity must be items, occurrences, rooms, roomtemplates or roomfunctions.")
         };
 
     private static ListQuery BuildQuery(int limit, int offset, FieldFilter[]? filters, string[] fields)

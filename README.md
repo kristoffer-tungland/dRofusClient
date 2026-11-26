@@ -590,7 +590,11 @@ in a launcher, because that stream carries the MCP protocol.
 | `search_rooms`, `get_room` | Find Rooms and read selected identity/requirement fields |
 | `get_room_occurrences` | Paginated occurrences constrained to `roomId`, optionally `equipmentListTypeId`, with assignment and quantity fields always included |
 | `get_item_history`, `get_occurrence_history`, `get_room_history` | Per-entity API change log, including time, user, action, field, old/new values and notes |
-| `get_field_metadata` | Project field labels, identifiers, types, units and known read-only restrictions; entity is `items`, `occurrences` or `rooms` |
+| `search_room_templates`, `get_room_template` | Find room templates and read their room data; template room data fields are discovered with `entity='roomtemplates'` |
+| `get_room_template_equipment` | Paginated equipment list (template occurrences) for `roomTemplateId`, optionally `equipmentListTypeId`, with item and quantity fields always included |
+| `search_room_functions`, `get_room_function` | Search/read the room function hierarchy that rooms reference through `room_function_id` |
+| `list_room_group_types`, `list_room_groups` | List room group types (classifications) and the room groups in a selected type |
+| `get_field_metadata` | Project field labels, identifiers, types, units and known read-only restrictions; entity is `items`, `occurrences`, `rooms`, `roomtemplates` or `roomfunctions` |
 | `list_attribute_configurations` | Paginated configuration summaries including type, applicability, user availability and default status |
 | `get_attribute_configuration` | Configuration context and paginated mappings, preserving identifiers, labels and raw directions |
 | `find_attribute_mappings` | Exact ID/label lookup within a selected configuration, with explicit ambiguity and missing-data results |

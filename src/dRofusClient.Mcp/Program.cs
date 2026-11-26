@@ -40,6 +40,9 @@ try
             "Inspect related Items via article_id to identify sockets, water outlets or other equipment using verified data, not guessed fields or labels. " +
             "Report requirement values and assigned quantities separately, with IDs and evidence; do not invent requirements or declare completeness from a filtered/partial list. " +
             "Room assignment in dRofus is not proof of physical/BIM placement; model evidence is needed for placement checks. " +
+            "To compare dRofus room templates with company standard rooms, use search_room_templates, then get_room_template for room data " +
+            "(field IDs from entity='roomtemplates') and get_room_template_equipment for the equipment list; report differences with IDs and values. " +
+            "Templates, room functions (search_room_functions/get_room_function) and room groups (list_room_group_types/list_room_groups) are read-only here. " +
             (settings.EnableWrites
                 ? "Use create_room for supported creation fields and update_room for verified writable room requirements. Both default to preview and require " +
                   "interactive approval to execute. Room requirement changes do not alter assigned occurrences. "

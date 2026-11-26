@@ -36,7 +36,7 @@ public sealed class McpProtocolTests
                 .Cast<System.Reflection.AssemblyInformationalVersionAttribute>().Single().InformationalVersion.Split('+')[0];
         Assert.Equal(expectedVersion, client.ServerInfo.Version);
         var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
-        Assert.Equal(17, tools.Count);
+        Assert.Equal(24, tools.Count);
         Assert.All(tools, tool => Assert.True(tool.ProtocolTool.Annotations!.ReadOnlyHint));
         Assert.DoesNotContain(tools, t => WriteToolNames.Contains(t.Name));
         Assert.Contains("read-only", client.ServerInstructions!);
@@ -91,6 +91,21 @@ public sealed class McpProtocolTests
         Assert.Contains("not proof of physical/BIM placement", client.ServerInstructions!);
         Assert.Contains("missing/null requirements are unknown", client.ServerInstructions!);
         Assert.Contains("not row count", client.ServerInstructions!);
+        foreach (var name in new[] { "search_room_templates", "get_room_template", "get_room_template_equipment",
+            "search_room_functions", "get_room_function", "list_room_group_types", "list_room_groups" })
+            Assert.False(tools.Single(t => t.Name == name).JsonSchema.GetProperty("properties").TryGetProperty("server", out _));
+        foreach (var name in new[] { "search_room_templates", "get_room_template", "get_room_template_equipment" })
+            Assert.Contains("entity='roomtemplates'", tools.Single(t => t.Name == name).Description!);
+        Assert.Contains("get_room_template_equipment", client.ServerInstructions!);
+        foreach (var (name, arguments) in new (string, Dictionary<string, object?>)[]
+        {
+            ("get_room_template", new() { ["id"] = 0 }),
+            ("get_room_template_equipment", new() { ["roomTemplateId"] = 0 }),
+            ("get_room_function", new() { ["id"] = 0 }),
+            ("list_room_groups", new() { ["groupTypeId"] = 0 }),
+            ("search_room_templates", new() { ["limit"] = 0 })
+        })
+            Assert.True((await client.CallToolAsync(name, arguments, cancellationToken: timeout.Token)).IsError);
         var invalidRoom = await client.CallToolAsync("get_room_occurrences",
             new Dictionary<string, object?> { ["roomId"] = 0 }, cancellationToken: timeout.Token);
         Assert.True(invalidRoom.IsError);
@@ -102,7 +117,7 @@ public sealed class McpProtocolTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await using var client = await ConnectAsync(true, null, timeout.Token);
         var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
-        Assert.Equal(22, tools.Count);
+        Assert.Equal(29, tools.Count);
         AssertDiscoveryGuidance(tools, WriteToolNames);
         foreach (var name in new[] { "update_item", "update_occurrence", "update_room" })
         {

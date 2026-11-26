@@ -83,6 +83,63 @@ public sealed class ReadTools(DrofusService service)
         FieldFilter[]? filters = null, int limit = 25, int offset = 0, CancellationToken cancellationToken = default) =>
         service.HistoryAsync("rooms", id, from, to, filters, limit, offset, cancellationToken);
 
+    private const string TemplateGuidance =
+        " Use entity='roomtemplates' with get_field_metadata, search_custom_properties or resolve_custom_property to find template room data field IDs, " +
+        "then request them in fields; never guess IDs. To compare a template with a company standard room, read the template's room data with get_room_template " +
+        "and its equipment list with get_room_template_equipment, and report differences with field IDs and values as evidence. " +
+        "Templates are read-only through this server.";
+
+    [McpServerTool(Name = "search_room_templates", ReadOnly = true, UseStructuredContent = true)]
+    [Description("Find dRofus room templates by name, code (room_func_no) or verified room data fields. Filters are ANDed; read all pages and clarify ambiguous templates before choosing an ID. " +
+        "Default fields are id, name, room_func_no, programmed_area and description; select template room data in fields." + TemplateGuidance)]
+    public Task<ReadResult> SearchRoomTemplates(FieldFilter[]? filters = null, string[]? fields = null,
+        int limit = 25, int offset = 0, CancellationToken cancellationToken = default) =>
+        service.SearchRoomTemplatesAsync(filters, fields, limit, offset, cancellationToken);
+
+    [McpServerTool(Name = "get_room_template", ReadOnly = true, UseStructuredContent = true)]
+    [Description("Read a room template's room data by positive ID. Default fields are a compact identity summary, not all room data; include resolved field IDs in fields. " +
+        "Missing/null values mean unknown, not zero or false. A template is not a room and does not prove any room matches it." + TemplateGuidance)]
+    public Task<ReadResult> GetRoomTemplate(int id, string[]? fields = null, CancellationToken cancellationToken = default) =>
+        service.GetRoomTemplateAsync(id, fields, cancellationToken);
+
+    [McpServerTool(Name = "get_room_template_equipment", ReadOnly = true, UseStructuredContent = true)]
+    [Description("List the equipment list (template occurrences) of a verified roomTemplateId. Optionally scope equipmentListTypeId to one list; filters only narrow the result. " +
+        "Always includes id, room_template_id, item_id, equipment_list_type_id, quantity, parent_id and comment. " +
+        "Read every page before totals; sum quantity rather than counting rows, treating null quantities as unknown and lists separately. " +
+        "Identify equipment via get_item with item_id; do not classify equipment from comments. These are template entries, not room assignments." + TemplateGuidance)]
+    public Task<ReadResult> GetRoomTemplateEquipment(int roomTemplateId, int? equipmentListTypeId = null,
+        FieldFilter[]? filters = null, string[]? fields = null, int limit = 25, int offset = 0,
+        CancellationToken cancellationToken = default) =>
+        service.RoomTemplateEquipmentAsync(roomTemplateId, equipmentListTypeId, filters, fields, limit, offset, cancellationToken);
+
+    [McpServerTool(Name = "search_room_functions", ReadOnly = true, UseStructuredContent = true)]
+    [Description("Find room functions (the functional room hierarchy) by number (no), name, parent or other fields. Filters are ANDed; read all pages. " +
+        "Default fields are id, no, name, parent, room_level_depth and full_room_level_no_and_name. Rooms reference functions via room_function_id. " +
+        "Use entity='roomfunctions' with get_field_metadata to discover further field IDs; never guess IDs. Read-only.")]
+    public Task<ReadResult> SearchRoomFunctions(FieldFilter[]? filters = null, string[]? fields = null,
+        int limit = 25, int offset = 0, CancellationToken cancellationToken = default) =>
+        service.SearchRoomFunctionsAsync(filters, fields, limit, offset, cancellationToken);
+
+    [McpServerTool(Name = "get_room_function", ReadOnly = true, UseStructuredContent = true)]
+    [Description("Read a room function by positive ID, for example a room's room_function_id. Specify fields for planned/designed areas or other data; " +
+        "use entity='roomfunctions' with get_field_metadata to discover field IDs. Missing/null values mean unknown. Read-only.")]
+    public Task<ReadResult> GetRoomFunction(int id, string[]? fields = null, CancellationToken cancellationToken = default) =>
+        service.GetRoomFunctionAsync(id, fields, cancellationToken);
+
+    [McpServerTool(Name = "list_room_group_types", ReadOnly = true, UseStructuredContent = true)]
+    [Description("List room group types (room classifications) with id, name, description, classification_type, classification_url and enable_areas. " +
+        "Filters are ANDed on API fields. Use an id with list_room_groups to read the groups in that type. Read-only.")]
+    public Task<ReadResult> ListRoomGroupTypes(FieldFilter[]? filters = null, int limit = 25, int offset = 0,
+        CancellationToken cancellationToken = default) =>
+        service.ListRoomGroupTypesAsync(filters, limit, offset, cancellationToken);
+
+    [McpServerTool(Name = "list_room_groups", ReadOnly = true, UseStructuredContent = true)]
+    [Description("List room groups in a verified groupTypeId from list_room_group_types. Default fields are id, name, description, classification_reference, " +
+        "planned_gross_area and designed_gross_area. Filters are ANDed; read all pages before concluding a group is absent. Read-only.")]
+    public Task<ReadResult> ListRoomGroups(int groupTypeId, FieldFilter[]? filters = null, string[]? fields = null,
+        int limit = 25, int offset = 0, CancellationToken cancellationToken = default) =>
+        service.ListRoomGroupsAsync(groupTypeId, filters, fields, limit, offset, cancellationToken);
+
     [McpServerTool(Name = "search_items", ReadOnly = true, UseStructuredContent = true)]
     [Description("Find Items (articles) in the configured project. Filters are ANDed. Returns a bounded page; use nextOffset while hasMore is true. " +
         "For user-requested properties, use entity='items'. Inspect get_field_metadata for standard/custom fields; only after built-in resolution fails use search_custom_properties or resolve_custom_property. Use returned IDs verbatim in fields and filter.field; include requested properties in fields. Never guess IDs; clarify ambiguous matches." + ResolutionGuidance)]
@@ -124,19 +181,19 @@ public sealed class ReadTools(DrofusService service)
         service.HistoryAsync("occurrences", id, from, to, filters, limit, offset, cancellationToken);
 
     [McpServerTool(Name = "get_field_metadata", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Discover field IDs, labels, types, units and known readOnly restrictions for entity 'items', 'occurrences' or 'rooms'. Room changes use update_room with the same write enablement and approval as other writes. readOnly=null cannot be written. Use resolve_property to map a user's label to a verified built-in field before considering custom matches.")]
+    [Description("Discover field IDs, labels, types, units and known readOnly restrictions for entity 'items', 'occurrences', 'rooms', 'roomtemplates' or 'roomfunctions'. Room template room data fields are listed under entity='roomtemplates'; MCP tools never write templates or functions. Room changes use update_room with the same write enablement and approval as other writes. readOnly=null cannot be written. Use resolve_property to map a user's label to a verified built-in field before considering custom matches.")]
     public Task<ReadResult> GetFieldMetadata(string entity, int limit = 100, int offset = 0,
         CancellationToken cancellationToken = default) =>
         service.MetadataAsync(entity, limit, offset, cancellationToken);
 
     [McpServerTool(Name = "search_custom_properties", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Discover available project custom/dynamic properties for entity 'items', 'occurrences' or 'rooms'. Search matches ID, label or grouped title (case-insensitive substring); propertyGroup is an optional exact group filter. Omit search to list. Returns API IDs, labels, groups, types, units and known readOnly restrictions. Use pagination; never infer a field ID from a label. Call resolve_property first for user-facing labels: this custom-only keyword search must not override a verified built-in match or resolve built-in ambiguity.")]
+    [Description("Discover available project custom/dynamic properties for entity 'items', 'occurrences', 'rooms', 'roomtemplates' or 'roomfunctions'. Search matches ID, label or grouped title (case-insensitive substring); propertyGroup is an optional exact group filter. Omit search to list. Returns API IDs, labels, groups, types, units and known readOnly restrictions. Use pagination; never infer a field ID from a label. Call resolve_property first for user-facing labels: this custom-only keyword search must not override a verified built-in match or resolve built-in ambiguity.")]
     public Task<ReadResult> SearchCustomProperties(string entity, string? search = null, string? propertyGroup = null,
         int limit = 25, int offset = 0, CancellationToken cancellationToken = default) =>
         service.SearchCustomPropertiesAsync(entity, search, propertyGroup, limit, offset, cancellationToken);
 
     [McpServerTool(Name = "resolve_custom_property", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Resolve a project custom/dynamic property to its API ID for 'items', 'occurrences' or 'rooms'. Matches exact ID first, then exact label or 'group: label' title, case-insensitively. Optional propertyGroup narrows by exact group. Returns resolved, ambiguous or not_found with paginated candidates; ambiguous results never select an ID. Call resolve_property first: this custom-only fallback must not override built-in matches. Use search_custom_properties for partial custom names only after built-in lookup fails.")]
+    [Description("Resolve a project custom/dynamic property to its API ID for 'items', 'occurrences', 'rooms', 'roomtemplates' or 'roomfunctions'. Matches exact ID first, then exact label or 'group: label' title, case-insensitively. Optional propertyGroup narrows by exact group. Returns resolved, ambiguous or not_found with paginated candidates; ambiguous results never select an ID. Call resolve_property first: this custom-only fallback must not override built-in matches. Use search_custom_properties for partial custom names only after built-in lookup fails.")]
     public Task<ReadResult> ResolveCustomProperty(string entity, string property, string? propertyGroup = null,
         int limit = 25, int offset = 0, CancellationToken cancellationToken = default) =>
         service.ResolveCustomPropertyAsync(entity, property, propertyGroup, limit, offset, cancellationToken);
