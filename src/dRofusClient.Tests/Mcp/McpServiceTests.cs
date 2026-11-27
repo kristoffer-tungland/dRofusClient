@@ -748,6 +748,50 @@ public sealed partial class McpServiceTests
         Assert.DoesNotContain("private", exception.Message);
     }
 
+    [Fact]
+    public async Task DisabledWritesRejectExecutionEvenIfWriteToolsAreReached()
+    {
+        using var fixture = new Fixture();
+        foreach (var write in new Func<Task>[]
+        {
+            () => fixture.Service.CreateItemAsync(Fields("""{"name":"Chair","level_id":7}"""), false, Approve, default),
+            () => fixture.Service.CreateRoomAsync(Fields("""{"name":"Lab"}"""), false, Approve, default),
+            () => fixture.Service.UpdateAsync("rooms", 8, Fields("""{"name":"Lab"}"""), null, false, Approve, default)
+        })
+            Assert.Contains("Writes are disabled", (await Assert.ThrowsAsync<McpException>(write)).Message);
+        Assert.Empty(fixture.Handler.Requests);
+    }
+
+    [Fact]
+    public async Task WrongCredentialsReportA401WithoutSecrets()
+    {
+        using var fixture = new Fixture();
+        fixture.Handler.Responses.Enqueue(new(HttpStatusCode.Unauthorized) { Content = new StringContent("private server message") });
+        var exception = await Assert.ThrowsAsync<McpException>(() => fixture.Service.GetAsync("items", 1, null, default));
+        Assert.Contains("401", exception.Message);
+        Assert.Contains("credentials", exception.Message);
+        Assert.DoesNotContain("private", exception.Message);
+        Assert.DoesNotContain("test-user", exception.Message);
+        Assert.DoesNotContain("test-password", exception.Message);
+        Assert.DoesNotContain("drofus://", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("12", "12")]
+    [InlineData("\"SR.002\"", "SR.002")]
+    [InlineData("""{"id":12}""", """{"id":12}""")]
+    [InlineData("null", null)]
+    public async Task RoomTemplateIdOfAnyJsonTypeDoesNotBreakRoomReads(string value, string? expected)
+    {
+        using var fixture = new Fixture($$"""{"id":135,"rfp_standard_room":{{value}}}""",
+            $$"""[{"id":135,"rfp_standard_room":{{value}}}]""");
+        var room = Assert.IsType<global::dRofusClient.Rooms.Room>(
+            (await fixture.Service.GetAsync("rooms", 135, ["id", "rfp_standard_room"], default)).Data);
+        Assert.Equal(expected, room.RfpStandardRoom);
+        var page = await fixture.Service.SearchAsync("rooms", null, ["id", "rfp_standard_room"], 25, 0, default);
+        Assert.Equal(expected, Assert.Single(Assert.IsAssignableFrom<IEnumerable<global::dRofusClient.Rooms.Room>>(page.Data)).RfpStandardRoom);
+    }
+
     private static Task<bool> Approve(WriteProposal _, CancellationToken __) => Task.FromResult(true);
     private static JsonElement Json(string value) => JsonSerializer.Deserialize<JsonElement>(value);
     private static Dictionary<string, JsonElement> Fields(string value) =>

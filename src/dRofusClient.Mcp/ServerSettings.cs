@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace dRofusClient.Mcp;
 
 public sealed class ServerSettings
@@ -8,6 +10,7 @@ public sealed class ServerSettings
     public required string Username { private get; init; }
     public required string Password { private get; init; }
     public bool EnableWrites { get; init; }
+    public LogLevel LogLevel { get; init; } = LogLevel.Warning;
 
     public ProjectContext Context => new(BaseUrl, Database, ProjectId);
 
@@ -33,6 +36,11 @@ public sealed class ServerSettings
         var useWindowsCredentials = get("DROFUS_USE_WINDOWS_CREDENTIALS");
         if (useWindowsCredentials is not null && !bool.TryParse(useWindowsCredentials, out _))
             throw new ArgumentException("Use Windows credentials must be true or false.");
+        var logLevel = get("DROFUS_LOG_LEVEL");
+        var parsedLogLevel = LogLevel.Warning;
+        if (!string.IsNullOrWhiteSpace(logLevel) &&
+            (!Enum.TryParse(logLevel.Trim(), true, out parsedLogLevel) || int.TryParse(logLevel, out _) || !Enum.IsDefined(parsedLogLevel)))
+            throw new ArgumentException("Log level must be Trace, Debug, Information, Warning, Error, Critical or None.");
         var username = Required("DROFUS_USERNAME");
         var password = get("DROFUS_PASSWORD");
         if (string.IsNullOrWhiteSpace(password) && bool.TryParse(useWindowsCredentials, out var useStore) && useStore)
@@ -56,7 +64,8 @@ public sealed class ServerSettings
             ProjectId = project,
             Username = username,
             Password = password,
-            EnableWrites = bool.TryParse(writes, out var enabled) && enabled
+            EnableWrites = bool.TryParse(writes, out var enabled) && enabled,
+            LogLevel = parsedLogLevel
         };
     }
 

@@ -23,17 +23,17 @@
     <AssemblyName>$(PackageId).$(Version)</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="System.Text.Json" Version="8.*" />
-    <PackageReference Include="PolySharp" Version="*">
+    <PackageReference Include="System.Text.Json" Version="8.0.6" />
+    <PackageReference Include="PolySharp" Version="1.17.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="MakeInterface.Contracts" Version="0.4.*" />
-    <PackageReference Include="MakeInterface.Generator" Version="0.4.*">
+    <PackageReference Include="MakeInterface.Contracts" Version="0.4.0" />
+    <PackageReference Include="MakeInterface.Generator" Version="0.4.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Extensions.Http" Version="*" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.1" />
     <PackageReference Include="Duende.IdentityModel.OidcClient" Version="6.0.1" />
   </ItemGroup>
   <ItemGroup>

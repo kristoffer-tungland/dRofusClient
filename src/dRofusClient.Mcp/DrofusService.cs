@@ -459,6 +459,10 @@ public sealed partial class DrofusService(IdRofusClient client, ServerSettings s
         }
         catch (JsonException) { throw new McpException("dRofus returned an unexpected response. Upstream details were redacted."); }
         catch (NullReferenceException) { throw new McpException("dRofus returned an empty response."); }
+        catch (dRofusClientWrongCredentialsException)
+        {
+            throw new McpException("dRofus rejected the configured credentials (HTTP 401). Check DROFUS_USERNAME and the password or saved Windows credential, then restart the server.");
+        }
         catch (dRofusClientException) { throw new McpException("dRofus authentication or client request failed. Check the configured account and permissions."); }
     }
 

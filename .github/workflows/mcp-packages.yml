@@ -40,7 +40,7 @@ jobs:
           dotnet-version: 8.0.x
       - name: Test
         run: |
-          dotnet test "$env:GITHUB_WORKSPACE/src/dRofusClient.Tests/dRofusClient.Tests.csproj" --configuration Release "-p:Version=$env:RELEASE_VERSION"
+          dotnet test "$env:GITHUB_WORKSPACE/src/dRofusClient.Tests/dRofusClient.Tests.csproj" --configuration Release "-p:Version=$env:RELEASE_VERSION" --blame-hang-timeout 5m
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
       - name: Publish self-contained MCP server
         run: |
@@ -71,7 +71,7 @@ jobs:
           "MCP_TEST_VERSION=$env:RELEASE_VERSION" >> $env:GITHUB_ENV
       - name: Verify extracted executable with real stdio MCP tests
         run: |
-          dotnet test "$env:GITHUB_WORKSPACE/src/dRofusClient.Tests/dRofusClient.Tests.csproj" --configuration Release --no-build --filter FullyQualifiedName~McpProtocolTests
+          dotnet test "$env:GITHUB_WORKSPACE/src/dRofusClient.Tests/dRofusClient.Tests.csproj" --configuration Release --no-build --filter FullyQualifiedName~McpProtocolTests --blame-hang-timeout 5m
           if ($LASTEXITCODE -ne 0) { throw 'Packaged executable protocol checks failed' }
       - uses: actions/upload-artifact@v4
         with:

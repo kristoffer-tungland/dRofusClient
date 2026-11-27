@@ -125,9 +125,11 @@ public record Room : dRofusIdDto
     public const string FullNameField = "full_name";
 
     /// <summary>
-    /// Indicates if the room is a standard room according to RFP (Request for Proposal).
+    /// Room Data Template: Template ID. The upstream type is undocumented (metadata type "unknown"),
+    /// so any JSON value is accepted and returned as text.
     /// </summary>
     [JsonPropertyName("rfp_standard_room")]
+    [JsonConverter(typeof(JsonConverters.LenientStringConverter))]
     public string? RfpStandardRoom { get; init; }
     public const string RfpStandardRoomField = "rfp_standard_room";
 

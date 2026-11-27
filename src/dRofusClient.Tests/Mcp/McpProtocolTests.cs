@@ -7,8 +7,27 @@ namespace dRofusClient.Tests.Mcp;
 
 public sealed class McpProtocolTests
 {
+    // xUnit timeouts report a hang as a failure instead of blocking the run indefinitely.
+    private const int TestTimeout = 120_000;
+    // A hard bound that does not rely on the SDK observing cancellation. With a broken dependency graph the client's
+    // own MCP session handler fails too, and McpClient.CreateAsync ignores its cancellation token.
+    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(30);
+
+    private static readonly string[] WriteToolNames = ["create_item", "update_item", "update_occurrence", "create_room", "update_room"];
+
     [Fact]
-    public async Task StdioInitializesListsTwentyTwoToolsAndReturnsStructuredPreview()
+    public void McpSdkLoadsTheDiagnosticSourceMajorItWasBuiltAgainst()
+    {
+        // A floating Microsoft.Extensions.* reference once pulled DiagnosticSource 11 into this net8.0 app. The SDK
+        // (built against 10) then failed in a type initializer and the server silently never answered initialize.
+        var referenced = typeof(ModelContextProtocol.McpException).Assembly.GetReferencedAssemblies()
+            .Single(a => a.Name == "System.Diagnostics.DiagnosticSource").Version!;
+        var loaded = typeof(System.Diagnostics.Metrics.Meter).Assembly.GetName().Version!;
+        Assert.Equal(referenced.Major, loaded.Major);
+    }
+
+    [Fact(Timeout = TestTimeout)]
+    public async Task ReadOnlyServerInitializesAndRegistersNoWriteTools()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await using var client = await ConnectAsync(false, null, timeout.Token);
@@ -17,11 +36,14 @@ public sealed class McpProtocolTests
                 .Cast<System.Reflection.AssemblyInformationalVersionAttribute>().Single().InformationalVersion.Split('+')[0];
         Assert.Equal(expectedVersion, client.ServerInfo.Version);
         var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
-        Assert.Equal(22, tools.Count);
+        Assert.Equal(17, tools.Count);
+        Assert.All(tools, tool => Assert.True(tool.ProtocolTool.Annotations!.ReadOnlyHint));
+        Assert.DoesNotContain(tools, t => WriteToolNames.Contains(t.Name));
+        Assert.Contains("read-only", client.ServerInstructions!);
+        Assert.DoesNotContain("update_room for", client.ServerInstructions!);
         foreach (var name in new[] { "list_attribute_configurations", "get_attribute_configuration", "find_attribute_mappings" })
         {
             var tool = tools.Single(t => t.Name == name);
-            Assert.True(tool.ProtocolTool.Annotations!.ReadOnlyHint);
             Assert.False(tool.JsonSchema.GetProperty("properties").TryGetProperty("server", out _));
             Assert.Contains("ToExternalApplication", tool.Description!);
             Assert.Contains("ToDrofus", tool.Description!);
@@ -44,8 +66,6 @@ public sealed class McpProtocolTests
             new Dictionary<string, object?> { ["entity"] = "unsupported", ["property"] = "Name" },
             cancellationToken: timeout.Token);
         Assert.True(invalidResolution.IsError);
-        Assert.Contains(tools, t => t.Name == "search_custom_properties");
-        Assert.Contains(tools, t => t.Name == "resolve_custom_property");
         foreach (var name in new[] { "search_custom_properties", "resolve_custom_property" })
         {
             var tool = tools.Single(t => t.Name == name);
@@ -57,12 +77,67 @@ public sealed class McpProtocolTests
             }, cancellationToken: timeout.Token);
             Assert.True(invalid.IsError);
         }
-        Assert.Contains(tools, t => t.Name == "get_item_history");
-        Assert.Contains(tools, t => t.Name == "get_occurrence_history");
-        Assert.Contains(tools, t => t.Name == "create_item");
-        foreach (var name in new[] { "search_items", "get_item", "search_occurrences", "get_occurrence",
-            "get_item_history", "get_occurrence_history", "create_item", "update_item", "update_occurrence",
-            "search_rooms", "get_room", "get_room_history", "get_room_occurrences", "create_room", "update_room" })
+        AssertDiscoveryGuidance(tools, ["search_items", "get_item", "search_occurrences", "get_occurrence",
+            "get_item_history", "get_occurrence_history", "search_rooms", "get_room", "get_room_history", "get_room_occurrences"]);
+        Assert.Contains("in fields", tools.Single(t => t.Name == "get_item").Description!);
+        Assert.Contains("in fields", tools.Single(t => t.Name == "get_occurrence").Description!);
+        foreach (var name in new[] { "get_item_history", "get_occurrence_history" })
+            Assert.Contains("History filters target log fields, not entity property IDs", tools.Single(t => t.Name == name).Description!);
+        Assert.Contains("get_field_metadata", client.ServerInstructions!);
+        Assert.Contains("search_custom_properties", client.ServerInstructions!);
+        Assert.Contains("resolve_custom_property", client.ServerInstructions!);
+        Assert.Contains("first use resolve_property", client.ServerInstructions!);
+        Assert.Contains("get_room_occurrences", client.ServerInstructions!);
+        Assert.Contains("not proof of physical/BIM placement", client.ServerInstructions!);
+        Assert.Contains("missing/null requirements are unknown", client.ServerInstructions!);
+        Assert.Contains("not row count", client.ServerInstructions!);
+        var invalidRoom = await client.CallToolAsync("get_room_occurrences",
+            new Dictionary<string, object?> { ["roomId"] = 0 }, cancellationToken: timeout.Token);
+        Assert.True(invalidRoom.IsError);
+    }
+
+    [Fact(Timeout = TestTimeout)]
+    public async Task WriteEnabledServerRegistersGuardedWriteToolsThatPreviewByDefault()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var client = await ConnectAsync(true, null, timeout.Token);
+        var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
+        Assert.Equal(22, tools.Count);
+        AssertDiscoveryGuidance(tools, WriteToolNames);
+        foreach (var name in new[] { "update_item", "update_occurrence", "update_room" })
+        {
+            var description = tools.Single(t => t.Name == name).Description!;
+            Assert.Contains("changes keys", description);
+            Assert.Contains("readOnly=false", description);
+            Assert.Contains("true or null must not be written", description);
+        }
+        Assert.Contains("statuses, not changes", tools.Single(t => t.Name == "update_occurrence").Description!);
+        Assert.Contains("accepts only the creation fields", tools.Single(t => t.Name == "create_item").Description!);
+        Assert.Contains("update_item", tools.Single(t => t.Name == "create_item").Description!);
+        Assert.Contains("separate preview/approval", tools.Single(t => t.Name == "create_item").Description!);
+        foreach (var name in new[] { "create_room", "update_room" })
+        {
+            var tool = tools.Single(t => t.Name == name);
+            Assert.False(tool.ProtocolTool.Annotations!.ReadOnlyHint);
+            Assert.True(tool.ProtocolTool.Annotations.DestructiveHint);
+            Assert.False(tool.ProtocolTool.Annotations.IdempotentHint);
+            Assert.Contains("DROFUS_ENABLE_WRITES=true", tool.Description!);
+            Assert.True(tool.JsonSchema.GetProperty("properties").GetProperty("preview").GetProperty("default").GetBoolean());
+        }
+        Assert.DoesNotContain(tools, t => t.Name == "delete_room");
+        Assert.Contains("update_room", client.ServerInstructions!);
+        Assert.DoesNotContain("server", tools.Single(t => t.Name == "create_item").JsonSchema.GetRawText());
+        var roomPreview = await client.CallToolAsync("create_room", RoomCreationArguments(), cancellationToken: timeout.Token);
+        Assert.NotEqual(true, roomPreview.IsError);
+        Assert.Equal("preview", roomPreview.StructuredContent!.Value.GetProperty("outcome").GetString());
+        var preview = await client.CallToolAsync("create_item", CreationArguments(), cancellationToken: timeout.Token);
+        Assert.NotEqual(true, preview.IsError);
+        Assert.Equal("preview", preview.StructuredContent!.Value.GetProperty("outcome").GetString());
+    }
+
+    private static void AssertDiscoveryGuidance(IList<McpClientTool> tools, IEnumerable<string> names)
+    {
+        foreach (var name in names)
         {
             var description = tools.Single(t => t.Name == name).Description!;
             Assert.Contains("get_field_metadata", description);
@@ -76,68 +151,9 @@ public sealed class McpProtocolTests
             Assert.Contains("list_attribute_configurations", description);
             Assert.Contains("find_attribute_mappings", description);
         }
-        Assert.Contains("in fields", tools.Single(t => t.Name == "get_item").Description!);
-        Assert.Contains("in fields", tools.Single(t => t.Name == "get_occurrence").Description!);
-        foreach (var name in new[] { "update_item", "update_occurrence", "update_room" })
-        {
-            var description = tools.Single(t => t.Name == name).Description!;
-            Assert.Contains("changes keys", description);
-            Assert.Contains("readOnly=false", description);
-            Assert.Contains("true or null must not be written", description);
-        }
-        Assert.Contains("statuses, not changes", tools.Single(t => t.Name == "update_occurrence").Description!);
-        Assert.Contains("accepts only the creation fields", tools.Single(t => t.Name == "create_item").Description!);
-        Assert.Contains("update_item", tools.Single(t => t.Name == "create_item").Description!);
-        Assert.Contains("separate preview/approval", tools.Single(t => t.Name == "create_item").Description!);
-        foreach (var name in new[] { "get_item_history", "get_occurrence_history" })
-            Assert.Contains("History filters target log fields, not entity property IDs", tools.Single(t => t.Name == name).Description!);
-        Assert.Contains("get_field_metadata", client.ServerInstructions!);
-        Assert.Contains("search_custom_properties", client.ServerInstructions!);
-        Assert.Contains("resolve_custom_property", client.ServerInstructions!);
-        Assert.Contains("first use resolve_property", client.ServerInstructions!);
-        Assert.Contains("get_room_occurrences", client.ServerInstructions!);
-        Assert.Contains("not proof of physical/BIM placement", client.ServerInstructions!);
-        Assert.Contains("missing/null requirements are unknown", client.ServerInstructions!);
-        Assert.Contains("not row count", client.ServerInstructions!);
-        foreach (var name in new[] { "search_rooms", "get_room", "get_room_history", "get_room_occurrences" })
-            Assert.True(tools.Single(t => t.Name == name).ProtocolTool.Annotations!.ReadOnlyHint);
-        foreach (var name in new[] { "create_room", "update_room" })
-        {
-            var tool = tools.Single(t => t.Name == name);
-            Assert.False(tool.ProtocolTool.Annotations!.ReadOnlyHint);
-            Assert.True(tool.ProtocolTool.Annotations.DestructiveHint);
-            Assert.False(tool.ProtocolTool.Annotations.IdempotentHint);
-            Assert.Contains("DROFUS_ENABLE_WRITES=true", tool.Description!);
-            Assert.True(tool.JsonSchema.GetProperty("properties").GetProperty("preview").GetProperty("default").GetBoolean());
-        }
-        Assert.DoesNotContain(tools, t => t.Name == "delete_room");
-        Assert.Contains("update_room", client.ServerInstructions!);
-        var roomPreview = await client.CallToolAsync("create_room", RoomCreationArguments(), cancellationToken: timeout.Token);
-        Assert.NotEqual(true, roomPreview.IsError);
-        Assert.Equal("preview", roomPreview.StructuredContent!.Value.GetProperty("outcome").GetString());
-        var roomCreateRejected = await client.CallToolAsync("create_room", RoomCreationArguments(false), cancellationToken: timeout.Token);
-        Assert.True(roomCreateRejected.IsError);
-        Assert.Contains(roomCreateRejected.Content.OfType<TextContentBlock>(), block => block.Text.Contains("Writes are disabled"));
-        var roomUpdateRejected = await client.CallToolAsync("update_room", new Dictionary<string, object?>
-        {
-            ["id"] = 8, ["changes"] = new Dictionary<string, object> { ["name"] = "Lab" }, ["preview"] = false
-        }, cancellationToken: timeout.Token);
-        Assert.True(roomUpdateRejected.IsError);
-        Assert.Contains(roomUpdateRejected.Content.OfType<TextContentBlock>(), block => block.Text.Contains("Writes are disabled"));
-        var invalidRoom = await client.CallToolAsync("get_room_occurrences",
-            new Dictionary<string, object?> { ["roomId"] = 0 }, cancellationToken: timeout.Token);
-        Assert.True(invalidRoom.IsError);
-        var create = tools.Single(t => t.Name == "create_item");
-        Assert.DoesNotContain("server", create.JsonSchema.GetRawText());
-        var preview = await client.CallToolAsync("create_item", CreationArguments(), cancellationToken: timeout.Token);
-        Assert.NotEqual(true, preview.IsError);
-        Assert.Equal("preview", preview.StructuredContent!.Value.GetProperty("outcome").GetString());
-        var rejected = await client.CallToolAsync("create_item", CreationArguments(preview: false), cancellationToken: timeout.Token);
-        Assert.True(rejected.IsError);
-        Assert.Contains(rejected.Content.OfType<TextContentBlock>(), block => block.Text.Contains("Writes are disabled"));
     }
 
-    [Theory]
+    [Theory(Timeout = TestTimeout)]
     [InlineData("create_item")]
     [InlineData("create_room")]
     public async Task EnabledWritesWithoutElicitationFailClosed(string tool)
@@ -149,7 +165,7 @@ public sealed class McpProtocolTests
         Assert.Contains(result.Content.OfType<TextContentBlock>(), block => block.Text.Contains("interactive form elicitation"));
     }
 
-    [Theory]
+    [Theory(Timeout = TestTimeout)]
     [InlineData("create_item", "decline", false)]
     [InlineData("create_item", "cancel", false)]
     [InlineData("create_item", "accept", false)]
@@ -197,7 +213,7 @@ public sealed class McpProtocolTests
         ["preview"] = preview
     };
 
-    private static Task<McpClient> ConnectAsync(bool writes, McpClientOptions? options, CancellationToken cancellationToken)
+    private static async Task<McpClient> ConnectAsync(bool writes, McpClientOptions? options, CancellationToken cancellationToken)
     {
         var testAssembly = typeof(McpProtocolTests).Assembly.Location;
         var executable = Environment.GetEnvironmentVariable("MCP_TEST_EXECUTABLE");
@@ -217,6 +233,14 @@ public sealed class McpProtocolTests
                 ["DROFUS_ENABLE_WRITES"] = writes.ToString()
             }
         });
-        return McpClient.CreateAsync(transport, options, cancellationToken: cancellationToken);
+        try
+        {
+            return await McpClient.CreateAsync(transport, options, cancellationToken: cancellationToken).WaitAsync(HandshakeTimeout);
+        }
+        catch (TimeoutException)
+        {
+            throw new TimeoutException($"The MCP server did not complete the initialize handshake within {HandshakeTimeout.TotalSeconds:0} s. " +
+                "Check for mismatched Microsoft.Extensions or System.Diagnostics.DiagnosticSource versions and rerun with DROFUS_LOG_LEVEL=Trace.");
+        }
     }
 }

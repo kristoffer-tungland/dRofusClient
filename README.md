@@ -348,6 +348,25 @@ Fully quit and reopen Claude Desktop, then inspect the `drofus` connector/tools.
 The official [local server guide](https://modelcontextprotocol.io/docs/develop/connect-local-servers)
 describes this `mcpServers` format; UI names can vary by host version.
 
+#### Claude Code
+
+Register the server once for your user with `claude mcp add`. Everything after
+`--` is the command that launches the server. This example uses Windows
+Credential Manager, so no password appears in the command or in Claude Code's
+configuration (PowerShell, one line):
+
+```powershell
+claude mcp add --scope user drofus -e DROFUS_BASE_URL=https://api-no.drofus.com -e DROFUS_DATABASE=YOUR_DATABASE -e DROFUS_PROJECT_ID=YOUR_PROJECT_ID -e DROFUS_USERNAME=YOUR_USERNAME -e DROFUS_USE_WINDOWS_CREDENTIALS=true -e DROFUS_ENABLE_WRITES=false -- "C:\Users\YOUR_USER\AppData\Local\drofus-mcp\VERSION\dRofusClient.Mcp.exe"
+```
+
+For a [source build](#build-from-source), replace the executable with the full
+path to `dotnet.exe` followed by the full path to `dRofusClient.Mcp.dll`. On
+macOS/Linux use the installed executable path and supply `DROFUS_PASSWORD` through
+the environment that launches `claude` instead of on the command line. Check the
+connection with `claude mcp list`, or `/mcp` inside a session. With
+`DROFUS_ENABLE_WRITES=false` the write tools are not registered at all, so a
+read-only setup never offers them.
+
 #### VS Code with GitHub Copilot
 
 Use **MCP: Open User Configuration** for a personal profile, or create
@@ -503,7 +522,8 @@ secure environment/secret configuration:
 | `DROFUS_USERNAME` | dRofus account with the required project permissions |
 | `DROFUS_PASSWORD` | Account password; takes precedence over Windows Credential Manager when nonblank |
 | `DROFUS_USE_WINDOWS_CREDENTIALS` | Optional `true` or `false` (default `false`); if enabled and `DROFUS_PASSWORD` is absent/blank, read the saved Windows password |
-| `DROFUS_ENABLE_WRITES` | Optional `true` or `false`; defaults to `false` |
+| `DROFUS_ENABLE_WRITES` | Optional `true` or `false`; defaults to `false`. When not `true`, the write tools are not registered |
+| `DROFUS_LOG_LEVEL` | Optional `Trace`, `Debug`, `Information`, `Warning` (default), `Error`, `Critical` or `None`; diagnostics go to stderr. `Trace` logs protocol messages, which can contain project data |
 
 Use a least-privileged account. Do not put credentials in prompts, tool arguments,
 checked-in MCP configuration or command-line arguments. Database/project IDs
@@ -526,7 +546,8 @@ The server is the API origin without its scheme or trailing slash, except
 `https://api-no.drofus.com`, which maps to `db2.nosyko.no`.
 For example, user `alice` on the Nordic server uses
 `drofus://alice@db2.nosyko.no`; on the EU server it uses
-`drofus://alice@api-eu.drofus.com`.
+`drofus://alice@api-eu.drofus.com`. A username that contains `@` works as-is,
+for example `drofus://alice@example.com@db2.nosyko.no`.
 
 Run the MCP host under the Windows account that owns the saved credential.
 The server reads that single target at startup; it never enumerates, creates,
@@ -548,6 +569,8 @@ password prompt and agents cannot enable or access the store through tools.
 | “Install .NET” / missing framework | A release archive should be self-contained: re-extract all files and launch its executable. A source framework-dependent publish requires the .NET 8 runtime. |
 | Manual launch appears to hang | Normal for stdio after successful startup: it is waiting for a host handshake. Stop it with Ctrl+C and start through the MCP host; there is no HTTP endpoint. |
 | Server exits / credentials absent | Check the host's environment, API origin and database/project identifiers. GUI apps might not inherit shell variables. An unset OpenCode `{env:...}` becomes empty. |
+| Host reports a connection timeout / no answer to `initialize` | Run the server once with `DROFUS_LOG_LEVEL=Debug`. Since this release, a broken dependency set (for example mismatched `Microsoft.Extensions.*` or `System.Diagnostics.DiagnosticSource` versions in a source build) stops the server at startup with a one-line stderr message instead of leaving it silent. Use a release archive, or rebuild from a clean clone. |
+| “dRofus rejected the configured credentials (HTTP 401)” | The username, password or saved Windows credential is wrong. Fix it privately, then restart the server; the message never includes the credential or its target. |
 | Authentication/authorization error | Verify the regional API origin, account, project access and password privately with your administrator. Windows fallback requires the same OS account and exact saved credential target. Never paste credentials into chat. |
 | Tools absent in VS Code | Check the selected config format, restart the server, inspect **MCP: List Servers → drofus → Show Output**, and enable its tools. Input-variable configurations are not forwarded to Copilot harness sessions; see the compatibility note above. |
 | Claude fails to connect | Fully quit/reopen it and inspect `mcp.log` / `mcp-server-drofus.log` under your home directory's `Library/Logs/Claude` (macOS) or `%APPDATA%\Claude\logs` (Windows). |
@@ -574,7 +597,7 @@ in a launcher, because that stream carries the MCP protocol.
 | `resolve_property` | Endpoint-aware resolution of API names, verified built-in aliases/synonyms and custom labels; returns provenance and never confirms fuzzy suggestions |
 | `search_custom_properties` | List/search live custom and dynamic properties by API ID, label or group, with optional exact `propertyGroup` filtering |
 | `resolve_custom_property` | Resolve an exact ID, label or `group: label` to an API ID, reporting ambiguous or missing matches instead of guessing |
-| `create_item` | Create an Item with required `level_id` (existing item group) and `name` |
+| `create_item` | Create an Item with required `level_id` (existing item group) and `name`. This and the tools below are registered only when `DROFUS_ENABLE_WRITES=true` |
 | `create_room` | Create a Room with required `name` and supported optional creation fields |
 | `update_item`, `update_occurrence`, `update_room` | Sparse field updates; occurrence statuses are separate ordered steps |
 
@@ -749,9 +772,11 @@ editing and automatic cross-server synchronization are not provided.
 
 ### Write approval and limitations
 
-All five write tools default to `preview=true`, which does not modify dRofus.
-For execution, set `preview=false`; the operator must also enable writes in the
-server environment using `DROFUS_ENABLE_WRITES=true` (the default is `false`).
+The five write tools are registered only when the operator sets
+`DROFUS_ENABLE_WRITES=true` in the server environment (the default is `false`);
+a read-only server does not list them, so previews also need that setting.
+All five default to `preview=true`, which does not modify dRofus.
+For execution, set `preview=false`.
 There is no separate Room write flag. The server then requests **interactive form elicitation**
 from the MCP host, showing the project, operation, target, proposed values and
 current selected values for updates. Approval expires after two minutes.

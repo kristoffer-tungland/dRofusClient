@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using dRofusClient.Mcp;
 using System.Text;
 using System.Text.Json;
@@ -131,6 +132,23 @@ public sealed class ServerSettingsTests
     }
 
     [Theory]
+    [InlineData(null, LogLevel.Warning)]
+    [InlineData("", LogLevel.Warning)]
+    [InlineData("Trace", LogLevel.Trace)]
+    [InlineData("debug", LogLevel.Debug)]
+    [InlineData(" Information ", LogLevel.Information)]
+    [InlineData("None", LogLevel.None)]
+    public void LogLevelDefaultsToWarningAndIsConfigurable(string? value, LogLevel expected)
+    {
+        var values = ValidEnvironment();
+        values["DROFUS_LOG_LEVEL"] = value;
+        Assert.Equal(expected, ServerSettings.FromEnvironment(values.GetValueOrDefault).LogLevel);
+    }
+
+    [Theory]
+    [InlineData("DROFUS_LOG_LEVEL", "verbose")]
+    [InlineData("DROFUS_LOG_LEVEL", "0")]
+    [InlineData("DROFUS_LOG_LEVEL", "42")]
     [InlineData("DROFUS_BASE_URL", "http://api-no.drofus.com")]
     [InlineData("DROFUS_BASE_URL", "******api-no.drofus.com")]
     [InlineData("DROFUS_BASE_URL", "https://api-no.drofus.com/other")]
