@@ -50,4 +50,53 @@ public class dRofusClientSystemExtensionsTests
         await fake.GetSystemFilesAsync(7, query);
         Assert.Equal("systems/7/files", fake.LastRequest);
     }
+
+    [Fact]
+    public async Task AddSystemComponentsAsync_SendsPostWithBody()
+    {
+        var fake = new FakeRofusClient();
+        await fake.AddSystemComponentsAsync(5, new[] { 10, 11, 10 }, isLocked: true);
+        var request = fake.LastHttpRequest!;
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal("http://localhost/api/db/pr/systems/5/components", request.RequestUri!.ToString());
+        var body = await request.Content!.ReadAsStringAsync();
+        Assert.Equal("{\"occurrence_ids\":[10,11],\"is_locked\":true}", body);
+    }
+
+    [Fact]
+    public async Task AddSystemComponentsAsync_OmitsIsLockedWhenNull()
+    {
+        var fake = new FakeRofusClient();
+        await fake.AddSystemComponentAsync(5, 42);
+        var body = await fake.LastHttpRequest!.Content!.ReadAsStringAsync();
+        Assert.Equal("{\"occurrence_ids\":[42]}", body);
+    }
+
+    [Fact]
+    public async Task AddSystemComponentsAsync_SplitsLargeRequests()
+    {
+        var fake = new FakeRofusClient();
+        await fake.AddSystemComponentsAsync(5, Enumerable.Range(1, 1500));
+        var body = await fake.LastHttpRequest!.Content!.ReadAsStringAsync();
+        var ids = System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("occurrence_ids");
+        Assert.Equal(500, ids.GetArrayLength());
+        Assert.Equal(1001, ids[0].GetInt32());
+    }
+
+    [Fact]
+    public async Task AddSystemComponentsAsync_DoesNothingForEmptyList()
+    {
+        var fake = new FakeRofusClient();
+        await fake.AddSystemComponentsAsync(5, Array.Empty<int>());
+        Assert.Null(fake.LastHttpRequest);
+    }
+
+    [Fact]
+    public async Task RemoveSystemComponentAsync_SendsDeleteRequest()
+    {
+        var fake = new FakeRofusClient();
+        await fake.RemoveSystemComponentAsync(5, 42);
+        Assert.Equal(HttpMethod.Delete, fake.LastHttpRequest!.Method);
+        Assert.Equal("http://localhost/api/db/pr/systems/5/components/42", fake.LastHttpRequest!.RequestUri!.ToString());
+    }
 }

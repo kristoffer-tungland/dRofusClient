@@ -71,6 +71,69 @@ public static class dRofusClientSystemExtensions
     }
 
     /// <summary>
+    /// Adds occurrences as components of the specified system.
+    /// Occurrences that already are components are left as they are, unless <paramref name="isLocked"/> is given.
+    /// Requests with more than <see cref="AddSystemComponentsRequest.MaxOccurrencesPerRequest"/> ids are split into several calls.
+    /// </summary>
+    /// <param name="client">The client.</param>
+    /// <param name="systemId">The id of the system.</param>
+    /// <param name="occurrenceIds">The ids of the occurrences to add.</param>
+    /// <param name="isLocked">Optional sync lock for the memberships. If <c>null</c>, new memberships are unlocked and existing locks are left unchanged.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    public static async Task AddSystemComponentsAsync(this IdRofusClient client, int systemId, IEnumerable<int> occurrenceIds, bool? isLocked = null, CancellationToken cancellationToken = default)
+    {
+        if (occurrenceIds is null)
+            throw new ArgumentNullException(nameof(occurrenceIds));
+
+        var ids = occurrenceIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return;
+
+        var (db, pr) = client.GetDatabaseAndProjectId();
+        var url = $"/api/{db}/{pr}/" + dRofusType.Systems.CombineToRequest(systemId, "components");
+
+        for (var i = 0; i < ids.Count; i += AddSystemComponentsRequest.MaxOccurrencesPerRequest)
+        {
+            var body = new AddSystemComponentsRequest
+            {
+                OccurrenceIds = ids.Skip(i).Take(AddSystemComponentsRequest.MaxOccurrencesPerRequest).ToList(),
+                IsLocked = isLocked
+            };
+
+            var request = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(Json.Serialize(body), System.Text.Encoding.UTF8, "application/json")
+            };
+            var response = await client.HttpClient.SendAsync(request, cancellationToken);
+            response.EnsureSuccessStatusCode();
+        }
+    }
+
+    /// <summary>
+    /// Adds a single occurrence as a component of the specified system.
+    /// </summary>
+    public static Task AddSystemComponentAsync(this IdRofusClient client, int systemId, int occurrenceId, bool? isLocked = null, CancellationToken cancellationToken = default)
+    {
+        return client.AddSystemComponentsAsync(systemId, new[] { occurrenceId }, isLocked, cancellationToken);
+    }
+
+    /// <summary>
+    /// Removes an occurrence from the components of the specified system.
+    /// </summary>
+    /// <param name="client">The client.</param>
+    /// <param name="systemId">The id of the system.</param>
+    /// <param name="occurrenceId">The id of the occurrence to remove.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    public static async Task RemoveSystemComponentAsync(this IdRofusClient client, int systemId, int occurrenceId, CancellationToken cancellationToken = default)
+    {
+        var (db, pr) = client.GetDatabaseAndProjectId();
+        var url = $"/api/{db}/{pr}/" + dRofusType.Systems.CombineToRequest(systemId, "components", occurrenceId.ToString());
+        var request = new HttpRequestMessage(HttpMethod.Delete, url);
+        var response = await client.HttpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
     /// Retrieves files associated with a system.
     /// </summary>
     public static Task<List<Files.FileDetails>> GetSystemFilesAsync(this IdRofusClient client, int id, ListQuery query, CancellationToken cancellationToken = default)
