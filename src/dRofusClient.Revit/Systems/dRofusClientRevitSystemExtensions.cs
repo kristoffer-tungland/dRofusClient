@@ -66,6 +66,41 @@ namespace dRofusClient.Systems
         }
         
         /// <summary>
+        /// Adds occurrences as components of the specified system synchronously.
+        /// Occurrences that already are components are left as they are, unless <paramref name="isLocked"/> is given.
+        /// Requests with more than <see cref="AddSystemComponentsRequest.MaxOccurrencesPerRequest"/> ids are split into several calls.
+        /// </summary>
+        /// <param name="client">The client.</param>
+        /// <param name="systemId">The id of the system.</param>
+        /// <param name="occurrenceIds">The ids of the occurrences to add.</param>
+        /// <param name="isLocked">Optional sync lock for the memberships. If <c>null</c>, new memberships are unlocked and existing locks are left unchanged.</param>
+        /// <param name="cancellationToken">A cancellation token.</param>
+        public static void AddSystemComponents(this IdRofusClient client, int systemId, IEnumerable<int> occurrenceIds, bool? isLocked = null, CancellationToken cancellationToken = default)
+        {
+            AsyncUtil.RunSync(() => client.AddSystemComponentsAsync(systemId, occurrenceIds, isLocked, cancellationToken));
+        }
+
+        /// <summary>
+        /// Adds a single occurrence as a component of the specified system synchronously.
+        /// </summary>
+        public static void AddSystemComponent(this IdRofusClient client, int systemId, int occurrenceId, bool? isLocked = null, CancellationToken cancellationToken = default)
+        {
+            AsyncUtil.RunSync(() => client.AddSystemComponentAsync(systemId, occurrenceId, isLocked, cancellationToken));
+        }
+
+        /// <summary>
+        /// Removes an occurrence from the components of the specified system synchronously.
+        /// </summary>
+        /// <param name="client">The client.</param>
+        /// <param name="systemId">The id of the system.</param>
+        /// <param name="occurrenceId">The id of the occurrence to remove.</param>
+        /// <param name="cancellationToken">A cancellation token.</param>
+        public static void RemoveSystemComponent(this IdRofusClient client, int systemId, int occurrenceId, CancellationToken cancellationToken = default)
+        {
+            AsyncUtil.RunSync(() => client.RemoveSystemComponentAsync(systemId, occurrenceId, cancellationToken));
+        }
+
+        /// <summary>
         /// Retrieves files for a system.
         /// </summary>
         public static List<Files.FileDetails> GetSystemFiles(this IdRofusClient client, int id, ListQuery query, CancellationToken cancellationToken = default)

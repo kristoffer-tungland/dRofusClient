@@ -8,10 +8,10 @@
       "email": "support@drofus.com"
     },
     "license": {
-      "name": "Copyright dRofus AS © 1998-2025",
+      "name": "Copyright dRofus AS © 1998-2026",
       "url": "https://drofus.com"
     },
-    "version": "50.1.1"
+    "version": "56.4.0"
   },
   "paths": {
     "/api/{db}/{pr}/attributeconfigurations": {
@@ -795,7 +795,7 @@
           "Items"
         ],
         "summary": "Get list of Items",
-        "description": "Additional filter fields and supported operator: \n* default_search (`contains`)\n* group_or_parent (`in`)\n* classification_or_parent (`in`)\n\n\nSupports lambda fielters:\n\n* Occurrences\n* Products\n\nThis allows to filter for 'where exists' a sub/related entity. Syntax is: _relatedEntityName/any(x:x/relatedEntityFilter)_.\nThe **relatedEntityFilter** should have a syntax as if it was searching for related entity only. \n\nExample: If _Occurrences_ has propety _abc_ and you want to filter where there exists any _Occurrences_ for this entity with the\nproperty equals B you can use the following filter: `Occurrences/any(x:x/abc eq 'B')`. Note any valid filter for _Occurrences_ can be used inside the ().",
+        "description": "Additional filter fields and supported operator: \n* default_search (`contains`)\n* group_or_parent (`in`)\n* classification_or_parent (`in`)\n\n\nSupports lambda filters:\n\n* Occurrences\n* Products\n\nThis allows to filter for 'where exists' a sub/related entity. Syntax is: _relatedEntityName/any(x:x/relatedEntityFilter)_.\nThe **relatedEntityFilter** should have a syntax as if it was searching for related entity only. \n\nExample: If _Occurrences_ has property _abc_ and you want to filter where there exists any _Occurrences_ for this entity with the\nproperty equals B you can use the following filter: `Occurrences/any(x:x/abc eq 'B')`. Note any valid filter for _Occurrences_ can be used inside the ().",
         "parameters": [
           {
             "$ref": "#/components/parameters/$select"
@@ -993,6 +993,49 @@
           },
           "403": {
             "description": "Forbidden"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Items"
+        ],
+        "summary": "Delete specified Item",
+        "description": "Items that are still in use cannot be deleted: items with occurrences (in any project), template occurrences or child items.\r\nRemove them first.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Item id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/db"
+          },
+          {
+            "$ref": "#/components/parameters/pr"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         }
       },
@@ -4200,7 +4243,7 @@
           "Rooms"
         ],
         "summary": "Get list of Rooms",
-        "description": "Additional filter fields and supported operator: \n* default_search (`contains`)\n* function_or_parent (`in`)\n* group (`in`)\n* classification_or_parent (`in`)\n* using_template (`in`)\n\n\nSupports lambda fielters:\n\n* Occurrences\n\nThis allows to filter for 'where exists' a sub/related entity. Syntax is: _relatedEntityName/any(x:x/relatedEntityFilter)_.\nThe **relatedEntityFilter** should have a syntax as if it was searching for related entity only. \n\nExample: If _Occurrences_ has propety _abc_ and you want to filter where there exists any _Occurrences_ for this entity with the\nproperty equals B you can use the following filter: `Occurrences/any(x:x/abc eq 'B')`. Note any valid filter for _Occurrences_ can be used inside the ().",
+        "description": "Additional filter fields and supported operator: \n* default_search (`contains`)\n* function_or_parent (`in`)\n* group (`in`)\n* classification_or_parent (`in`)\n* using_template (`in`)\n\n\nSupports lambda filters:\n\n* Occurrences\n\nThis allows to filter for 'where exists' a sub/related entity. Syntax is: _relatedEntityName/any(x:x/relatedEntityFilter)_.\nThe **relatedEntityFilter** should have a syntax as if it was searching for related entity only. \n\nExample: If _Occurrences_ has property _abc_ and you want to filter where there exists any _Occurrences_ for this entity with the\nproperty equals B you can use the following filter: `Occurrences/any(x:x/abc eq 'B')`. Note any valid filter for _Occurrences_ can be used inside the ().",
         "parameters": [
           {
             "$ref": "#/components/parameters/$select"
@@ -6584,6 +6627,110 @@
             "description": "Forbidden"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Systems"
+        ],
+        "summary": "Adds occurrences as components of the specified System. Does nothing for occurrences that already are components, unless is_locked is given.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "system id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/db"
+          },
+          {
+            "$ref": "#/components/parameters/pr"
+          }
+        ],
+        "requestBody": {
+          "description": "Ids of the occurrences to add (at most 1000) and optional sync lock",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddComponents"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/{db}/{pr}/systems/{id}/components/{occurrenceId}": {
+      "delete": {
+        "tags": [
+          "Systems"
+        ],
+        "summary": "Removes the occurrence from the components of the specified System",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "system id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "occurrenceId",
+            "in": "path",
+            "description": "occurrence id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/db"
+          },
+          {
+            "$ref": "#/components/parameters/pr"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
       }
     },
     "/api/{db}/{pr}/systems/{id}/files": {
@@ -7192,6 +7339,27 @@
   },
   "components": {
     "schemas": {
+      "AddComponents": {
+        "type": "object",
+        "properties": {
+          "occurrence_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Ids of the occurrences to add. Occurrences that already are components are left as they are.",
+            "nullable": true
+          },
+          "is_locked": {
+            "type": "boolean",
+            "description": "Sync lock for the memberships (locked memberships are not changed by external sync).\r\nIf omitted, new memberships are unlocked and existing locks are left unchanged.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Request body for adding occurrences as components of a system"
+      },
       "AttributeConfiguration": {
         "required": [
           "id"
@@ -7209,45 +7377,45 @@
             "x-drofus-group": "General"
           },
           "id": {
-            "title": "General: ID",
+            "title": "Attribute Configurations: ID",
             "type": "integer",
-            "description": "General: ID",
+            "description": "Attribute Configurations: ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Attribute Configurations"
           },
           "applicable_to": {
-            "title": "General: Applicable To",
+            "title": "Attribute Configurations: Applicable To",
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "General: Applicable To",
-            "x-drofus-group": "General"
+            "description": "Attribute Configurations: Applicable To",
+            "x-drofus-group": "Attribute Configurations"
           },
           "available_to_users": {
-            "title": "General: Available to users",
+            "title": "Attribute Configurations: Available to users",
             "type": "boolean",
-            "description": "General: Available to users",
-            "x-drofus-group": "General"
+            "description": "Attribute Configurations: Available to users",
+            "x-drofus-group": "Attribute Configurations"
           },
           "config_type": {
-            "title": "General: Type",
+            "title": "Attribute Configurations: Type",
             "type": "string",
-            "description": "General: Type",
-            "x-drofus-group": "General"
+            "description": "Attribute Configurations: Type",
+            "x-drofus-group": "Attribute Configurations"
           },
           "is_default": {
-            "title": "General: Is Default Configuration",
+            "title": "Attribute Configurations: Is Default Configuration",
             "type": "boolean",
-            "description": "General: Is Default Configuration",
-            "x-drofus-group": "General"
+            "description": "Attribute Configurations: Is Default Configuration",
+            "x-drofus-group": "Attribute Configurations"
           },
           "name": {
-            "title": "General: Name",
+            "title": "Attribute Configurations: Name",
             "type": "string",
-            "description": "General: Name",
-            "x-drofus-group": "General"
+            "description": "Attribute Configurations: Name",
+            "x-drofus-group": "Attribute Configurations"
           }
         },
         "additionalProperties": false
@@ -7296,90 +7464,90 @@
         "type": "object",
         "properties": {
           "id": {
-            "title": "General: ID",
+            "title": "Company: ID",
             "type": "integer",
-            "description": "General: ID",
+            "description": "Company: ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "address": {
-            "title": "General: Postal address",
+            "title": "Company: Postal address",
             "type": "string",
-            "description": "General: Postal address",
-            "x-drofus-group": "General"
+            "description": "Company: Postal address",
+            "x-drofus-group": "Company"
           },
           "address2": {
-            "title": "General: Street Address",
+            "title": "Company: Street Address",
             "type": "string",
-            "description": "General: Street Address",
-            "x-drofus-group": "General"
+            "description": "Company: Street Address",
+            "x-drofus-group": "Company"
           },
           "business_type": {
-            "title": "General: Supplier of",
+            "title": "Company: Supplier of",
             "type": "string",
-            "description": "General: Supplier of",
-            "x-drofus-group": "General"
+            "description": "Company: Supplier of",
+            "x-drofus-group": "Company"
           },
           "country": {
-            "title": "General: Country",
+            "title": "Company: Country",
             "type": "string",
-            "description": "General: Country",
-            "x-drofus-group": "General"
+            "description": "Company: Country",
+            "x-drofus-group": "Company"
           },
           "email": {
-            "title": "General: Email",
+            "title": "Company: Email",
             "type": "string",
-            "description": "General: Email",
-            "x-drofus-group": "General"
+            "description": "Company: Email",
+            "x-drofus-group": "Company"
           },
           "fax_1": {
-            "title": "General: Fax1",
+            "title": "Company: Fax1",
             "type": "string",
-            "description": "General: Fax1",
-            "x-drofus-group": "General"
+            "description": "Company: Fax1",
+            "x-drofus-group": "Company"
           },
           "fax_2": {
-            "title": "General: Fax2",
+            "title": "Company: Fax2",
             "type": "string",
-            "description": "General: Fax2",
-            "x-drofus-group": "General"
+            "description": "Company: Fax2",
+            "x-drofus-group": "Company"
           },
           "homepage": {
-            "title": "General: Homepage",
+            "title": "Company: Homepage",
             "type": "string",
-            "description": "General: Homepage",
-            "x-drofus-group": "General"
+            "description": "Company: Homepage",
+            "x-drofus-group": "Company"
           },
           "name": {
-            "title": "General: Name",
+            "title": "Company: Name",
             "type": "string",
-            "description": "General: Name",
-            "x-drofus-group": "General"
+            "description": "Company: Name",
+            "x-drofus-group": "Company"
           },
           "note": {
-            "title": "General: Note",
+            "title": "Company: Note",
             "type": "string",
-            "description": "General: Note",
-            "x-drofus-group": "General"
+            "description": "Company: Note",
+            "x-drofus-group": "Company"
           },
           "organization_no": {
-            "title": "General: Organization Number",
+            "title": "Company: Organization Number",
             "type": "string",
-            "description": "General: Organization Number",
-            "x-drofus-group": "General"
+            "description": "Company: Organization Number",
+            "x-drofus-group": "Company"
           },
           "phone_1": {
-            "title": "General: Phone1",
+            "title": "Company: Phone1",
             "type": "string",
-            "description": "General: Phone1",
-            "x-drofus-group": "General"
+            "description": "Company: Phone1",
+            "x-drofus-group": "Company"
           },
           "phone_2": {
-            "title": "General: Phone2",
+            "title": "Company: Phone2",
             "type": "string",
-            "description": "General: Phone2",
-            "x-drofus-group": "General"
+            "description": "Company: Phone2",
+            "x-drofus-group": "Company"
           }
         },
         "additionalProperties": false
@@ -7399,94 +7567,94 @@
         "type": "object",
         "properties": {
           "name": {
-            "title": "General: Name",
+            "title": "Company: Name",
             "type": "string",
-            "description": "General: Name",
-            "x-drofus-group": "General"
+            "description": "Company: Name",
+            "x-drofus-group": "Company"
           },
           "address": {
-            "title": "General: Postal address",
+            "title": "Company: Postal address",
             "type": "string",
-            "description": "General: Postal address",
+            "description": "Company: Postal address",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "address2": {
-            "title": "General: Street Address",
+            "title": "Company: Street Address",
             "type": "string",
-            "description": "General: Street Address",
+            "description": "Company: Street Address",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "business_type": {
-            "title": "General: Supplier of",
+            "title": "Company: Supplier of",
             "type": "string",
-            "description": "General: Supplier of",
+            "description": "Company: Supplier of",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "country": {
-            "title": "General: Country",
+            "title": "Company: Country",
             "type": "string",
-            "description": "General: Country",
+            "description": "Company: Country",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "email": {
-            "title": "General: Email",
+            "title": "Company: Email",
             "type": "string",
-            "description": "General: Email",
+            "description": "Company: Email",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "fax_1": {
-            "title": "General: Fax1",
+            "title": "Company: Fax1",
             "type": "string",
-            "description": "General: Fax1",
+            "description": "Company: Fax1",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "fax_2": {
-            "title": "General: Fax2",
+            "title": "Company: Fax2",
             "type": "string",
-            "description": "General: Fax2",
+            "description": "Company: Fax2",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "homepage": {
-            "title": "General: Homepage",
+            "title": "Company: Homepage",
             "type": "string",
-            "description": "General: Homepage",
+            "description": "Company: Homepage",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "note": {
-            "title": "General: Note",
+            "title": "Company: Note",
             "type": "string",
-            "description": "General: Note",
+            "description": "Company: Note",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "organization_no": {
-            "title": "General: Organization Number",
+            "title": "Company: Organization Number",
             "type": "string",
-            "description": "General: Organization Number",
+            "description": "Company: Organization Number",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "phone_1": {
-            "title": "General: Phone1",
+            "title": "Company: Phone1",
             "type": "string",
-            "description": "General: Phone1",
+            "description": "Company: Phone1",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           },
           "phone_2": {
-            "title": "General: Phone2",
+            "title": "Company: Phone2",
             "type": "string",
-            "description": "General: Phone2",
+            "description": "Company: Phone2",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Company"
           }
         },
         "additionalProperties": false
@@ -7573,32 +7741,32 @@
         "type": "object",
         "properties": {
           "name": {
-            "title": "General: Name",
+            "title": "Item Group: Name",
             "maxLength": 200,
             "type": "string",
-            "description": "General: Name",
-            "x-drofus-group": "General"
+            "description": "Item Group: Name",
+            "x-drofus-group": "Item Group"
           },
           "no": {
-            "title": "General: Number",
+            "title": "Item Group: Number",
             "type": "string",
-            "description": "General: Number",
-            "x-drofus-group": "General"
+            "description": "Item Group: Number",
+            "x-drofus-group": "Item Group"
           },
           "description": {
-            "title": "General: Description",
+            "title": "Item Group: Description",
             "type": "string",
-            "description": "General: Description",
+            "description": "Item Group: Description",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Item Group"
           },
           "parent": {
-            "title": "General: Parent ID",
+            "title": "Item Group: Parent ID",
             "type": "integer",
-            "description": "General: Parent ID",
+            "description": "Item Group: Parent ID",
             "format": "int32",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Item Group"
           }
         },
         "additionalProperties": false
@@ -7622,6 +7790,13 @@
             "type": "integer",
             "description": "General: Category ID",
             "format": "int32",
+            "nullable": true,
+            "x-drofus-group": "General"
+          },
+          "comment": {
+            "title": "General: Comment",
+            "type": "string",
+            "description": "General: Comment",
             "nullable": true,
             "x-drofus-group": "General"
           },
@@ -7660,25 +7835,25 @@
         "type": "object",
         "properties": {
           "name": {
-            "title": "General: Room Name",
+            "title": "Name and Numbers: Room Name",
             "maxLength": 500,
             "type": "string",
-            "description": "General: Room Name",
-            "x-drofus-group": "General"
+            "description": "Name and Numbers: Room Name",
+            "x-drofus-group": "Name and Numbers"
           },
           "architect_no": {
-            "title": "General: Room Number",
+            "title": "Name and Numbers: Room Number",
             "type": "string",
-            "description": "General: Room Number",
+            "description": "Name and Numbers: Room Number",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           },
           "description": {
-            "title": "General: Room Name Description",
+            "title": "Name and Numbers: Room Name Description",
             "type": "string",
-            "description": "General: Room Name Description",
+            "description": "Name and Numbers: Room Name Description",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           },
           "designed_area": {
             "title": "Areas and Measurements: Designed Area",
@@ -7689,25 +7864,25 @@
             "x-drofus-group": "Areas and Measurements"
           },
           "drawing_name": {
-            "title": "General: Name on Drawing",
+            "title": "Name and Numbers: Name on Drawing",
             "type": "string",
-            "description": "General: Name on Drawing",
+            "description": "Name and Numbers: Name on Drawing",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           },
           "drawing_no": {
-            "title": "General: Additional Number",
+            "title": "Name and Numbers: Additional Number",
             "type": "string",
-            "description": "General: Additional Number",
+            "description": "Name and Numbers: Additional Number",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           },
           "note": {
-            "title": "General: Note",
+            "title": "Name and Numbers: Note",
             "type": "string",
-            "description": "General: Note",
+            "description": "Name and Numbers: Note",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           },
           "programmed_area": {
             "title": "Areas and Measurements: Programmed Area",
@@ -7718,19 +7893,19 @@
             "x-drofus-group": "Areas and Measurements"
           },
           "room_function_id": {
-            "title": "General: Room Function ID",
+            "title": "Name and Numbers: Room Function ID",
             "type": "integer",
-            "description": "General: Room Function ID",
+            "description": "Name and Numbers: Room Function ID",
             "format": "int32",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           },
           "user_room_no": {
-            "title": "General: User Room Number",
+            "title": "Name and Numbers: User Room Number",
             "type": "string",
-            "description": "General: User Room Number",
+            "description": "Name and Numbers: User Room Number",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           }
         },
         "additionalProperties": false
@@ -7819,40 +7994,40 @@
         "type": "object",
         "properties": {
           "name": {
-            "title": "General: Template Name",
+            "title": "Template details: Template Name",
             "type": "string",
-            "description": "General: Template Name",
-            "x-drofus-group": "General"
+            "description": "Template details: Template Name",
+            "x-drofus-group": "Template details"
           },
           "description": {
-            "title": "General: Description",
+            "title": "Template details: Description",
             "type": "string",
-            "description": "General: Description",
+            "description": "Template details: Description",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Template details"
           },
           "note": {
-            "title": "General: Note",
+            "title": "Template details: Note",
             "type": "string",
-            "description": "General: Note",
+            "description": "Template details: Note",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Template details"
           },
           "programmed_area": {
-            "title": "General: Standard Area",
+            "title": "Template details: Standard Area",
             "type": "number",
-            "description": "General: Standard Area",
+            "description": "Template details: Standard Area",
             "format": "double",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Template details"
           },
           "room_func_no": {
-            "title": "General: Code",
+            "title": "Template details: Code",
             "maxLength": 30,
             "type": "string",
-            "description": "General: Code",
+            "description": "Template details: Code",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Template details"
           }
         },
         "additionalProperties": false
@@ -7865,33 +8040,33 @@
         "type": "object",
         "properties": {
           "parent_id": {
-            "title": "General: Sub item to",
+            "title": "Sub Item: Sub item to",
             "type": "integer",
-            "description": "General: Sub item to",
+            "description": "Sub Item: Sub item to",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Sub Item"
           },
           "sub_id": {
-            "title": "General: Sub Item",
+            "title": "Sub Item: Sub Item",
             "type": "integer",
-            "description": "General: Sub Item",
+            "description": "Sub Item: Sub Item",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Sub Item"
           },
           "quantity": {
-            "title": "General: Quantity",
+            "title": "Sub Item: Quantity",
             "type": "integer",
-            "description": "General: Quantity",
+            "description": "Sub Item: Quantity",
             "format": "int32",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Sub Item"
           },
           "quantity_calculate": {
-            "title": "General: Calculate Quantity",
+            "title": "Sub Item: Calculate Quantity",
             "type": "boolean",
-            "description": "General: Calculate Quantity",
+            "description": "Sub Item: Calculate Quantity",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Sub Item"
           }
         },
         "additionalProperties": false
@@ -7906,39 +8081,39 @@
         "type": "object",
         "properties": {
           "equipment_list_type_id": {
-            "title": "General: Item List Type ID",
+            "title": "Room Template Occurrence: Item List Type ID",
             "type": "integer",
-            "description": "General: Item List Type ID",
+            "description": "Room Template Occurrence: Item List Type ID",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           },
           "item_id": {
-            "title": "General: Item ID",
+            "title": "Room Template Occurrence: Item ID",
             "type": "integer",
-            "description": "General: Item ID",
+            "description": "Room Template Occurrence: Item ID",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           },
           "quantity": {
-            "title": "General: Quantity",
+            "title": "Room Template Occurrence: Quantity",
             "type": "integer",
-            "description": "General: Quantity",
+            "description": "Room Template Occurrence: Quantity",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           },
           "room_template_id": {
-            "title": "General: Template ID",
+            "title": "Room Template Occurrence: Template ID",
             "type": "integer",
-            "description": "General: Template ID",
+            "description": "Room Template Occurrence: Template ID",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           },
           "comment": {
-            "title": "General: Comment",
+            "title": "Room Template Occurrence: Comment",
             "type": "string",
-            "description": "General: Comment",
+            "description": "Room Template Occurrence: Comment",
             "nullable": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           }
         },
         "additionalProperties": false
@@ -7950,92 +8125,98 @@
         "type": "object",
         "properties": {
           "id": {
-            "title": "General: ID",
+            "title": "Files: ID",
             "type": "integer",
-            "description": "General: ID",
+            "description": "Files: ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Files"
           },
           "compressed_size": {
-            "title": "General: Compressed size",
+            "title": "Files: Compressed size",
             "type": "integer",
-            "description": "General: Compressed size",
+            "description": "Files: Compressed size",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Files"
           },
           "created": {
-            "title": "General: Uploaded",
+            "title": "Files: Uploaded",
             "type": "string",
-            "description": "General: Uploaded",
+            "description": "Files: Uploaded",
             "format": "date-time",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Files"
           },
           "description": {
-            "title": "General: Description",
+            "title": "Files: Description",
             "type": "string",
-            "description": "General: Description",
-            "x-drofus-group": "General"
+            "description": "Files: Description",
+            "x-drofus-group": "Files"
+          },
+          "external_file_id": {
+            "title": "Files: External File ID",
+            "type": "string",
+            "description": "Files: External File ID",
+            "x-drofus-group": "Files"
           },
           "last_changed": {
-            "title": "General: Last modified",
+            "title": "Files: Last changed",
             "type": "string",
-            "description": "General: Last modified",
+            "description": "Files: Last changed",
             "format": "date-time",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Files"
           },
           "name": {
-            "title": "General: Name",
+            "title": "Files: Name",
             "type": "string",
-            "description": "General: Name",
-            "x-drofus-group": "General"
+            "description": "Files: Name",
+            "x-drofus-group": "Files"
           },
           "note": {
-            "title": "General: Note",
+            "title": "Files: Note",
             "type": "string",
-            "description": "General: Note",
-            "x-drofus-group": "General"
+            "description": "Files: Note",
+            "x-drofus-group": "Files"
           },
           "revision": {
-            "title": "General: Version",
+            "title": "Files: Version",
             "type": "integer",
-            "description": "General: Version",
+            "description": "Files: Version",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Files"
           },
           "size": {
-            "title": "General: Size",
+            "title": "Files: Size",
             "type": "integer",
-            "description": "General: Size",
+            "description": "Files: Size",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Files"
           },
           "type": {
-            "title": "General: File type",
+            "title": "Files: File type",
             "type": "string",
-            "description": "General: File type",
-            "x-drofus-group": "General"
+            "description": "Files: File type",
+            "x-drofus-group": "Files"
           }
         },
         "additionalProperties": {
           "properties": {
             "entity_type": {
-              "title": "General: Entity type (not translated)",
+              "title": "Files: Entity type (not translated)",
               "type": "string",
-              "description": "General: Entity type (not translated)",
+              "description": "Files: Entity type (not translated)",
               "readOnly": true,
-              "x-drofus-group": "General"
+              "x-drofus-group": "Files"
             },
             "entity_type_translated": {
-              "title": "General: Entity type",
+              "title": "Files: Entity type",
               "type": "string",
-              "description": "General: Entity type",
+              "description": "Files: Entity type",
               "readOnly": true,
-              "x-drofus-group": "General"
+              "x-drofus-group": "Files"
             }
           }
         }
@@ -8127,9 +8308,9 @@
             "x-drofus-group": "General"
           },
           "child_number": {
-            "title": "General: Item Child Number",
+            "title": "General: Child Item Number",
             "type": "string",
-            "description": "General: Item Child Number",
+            "description": "General: Child Item Number",
             "x-drofus-group": "General"
           },
           "classification_number": {
@@ -8172,27 +8353,6 @@
             "format": "int32",
             "x-drofus-group": "General"
           },
-          "price": {
-            "title": "General: Budget price",
-            "type": "number",
-            "description": "General: Budget price",
-            "format": "currency",
-            "x-drofus-group": "General"
-          },
-          "price_comment": {
-            "title": "General: Price Comment",
-            "type": "string",
-            "description": "General: Price Comment",
-            "x-drofus-group": "General"
-          },
-          "price_date": {
-            "title": "General: Price date",
-            "type": "string",
-            "description": "General: Price date",
-            "format": "date",
-            "readOnly": true,
-            "x-drofus-group": "General"
-          },
           "price_reference": {
             "title": "General: Reference",
             "type": "string",
@@ -8226,6 +8386,27 @@
               "description": "General: BIM ID or Item Number",
               "readOnly": true,
               "x-drofus-group": "General"
+            },
+            "price": {
+              "title": "General: Budget price",
+              "type": "number",
+              "description": "General: Budget price",
+              "format": "currency",
+              "x-drofus-group": "General"
+            },
+            "price_comment": {
+              "title": "General: Price Comment",
+              "type": "string",
+              "description": "General: Price Comment",
+              "x-drofus-group": "General"
+            },
+            "price_date": {
+              "title": "General: Price date",
+              "type": "string",
+              "description": "General: Price date",
+              "format": "date",
+              "readOnly": true,
+              "x-drofus-group": "General"
             }
           }
         }
@@ -8237,69 +8418,69 @@
         "type": "object",
         "properties": {
           "id": {
-            "title": "General: ID",
+            "title": "Item Group: ID",
             "type": "integer",
-            "description": "General: ID",
+            "description": "Item Group: ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Item Group"
           },
           "article_level_depth": {
-            "title": "General: Depth",
+            "title": "Item Group: Depth",
             "type": "integer",
-            "description": "General: Depth",
+            "description": "Item Group: Depth",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Item Group"
           },
           "description": {
-            "title": "General: Description",
+            "title": "Item Group: Description",
             "type": "string",
-            "description": "General: Description",
-            "x-drofus-group": "General"
+            "description": "Item Group: Description",
+            "x-drofus-group": "Item Group"
           },
           "full_no": {
-            "title": "General: Full number",
+            "title": "Item Group: Full number",
             "type": "string",
-            "description": "General: Full number",
+            "description": "Item Group: Full number",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Item Group"
           },
           "name": {
-            "title": "General: Name",
+            "title": "Item Group: Name",
             "type": "string",
-            "description": "General: Name",
-            "x-drofus-group": "General"
+            "description": "Item Group: Name",
+            "x-drofus-group": "Item Group"
           },
           "no": {
-            "title": "General: Number",
+            "title": "Item Group: Number",
             "type": "string",
-            "description": "General: Number",
-            "x-drofus-group": "General"
+            "description": "Item Group: Number",
+            "x-drofus-group": "Item Group"
           },
           "parent": {
-            "title": "General: Parent ID",
+            "title": "Item Group: Parent ID",
             "type": "integer",
-            "description": "General: Parent ID",
+            "description": "Item Group: Parent ID",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Item Group"
           }
         },
         "additionalProperties": {
           "properties": {
             "function_structure_name": {
-              "title": "General: Item structure name",
+              "title": "Item Group: Item structure name",
               "type": "string",
-              "description": "General: Item structure name",
+              "description": "Item Group: Item structure name",
               "readOnly": true,
-              "x-drofus-group": "General"
+              "x-drofus-group": "Item Group"
             },
             "number_and_name": {
-              "title": "General: Item Group",
+              "title": "Item Group: Item Group",
               "type": "string",
-              "description": "General: Item Group",
+              "description": "Item Group: Item Group",
               "readOnly": true,
-              "x-drofus-group": "General"
+              "x-drofus-group": "Item Group"
             }
           }
         }
@@ -8316,12 +8497,12 @@
         ],
         "properties": {
           "article_id": {
-            "title": "General: Item ID",
+            "title": "Log: Item ID",
             "type": "integer",
-            "description": "General: Item ID",
+            "description": "Log: Item ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           }
         },
         "additionalProperties": {
@@ -8332,70 +8513,70 @@
         "type": "object",
         "properties": {
           "action": {
-            "title": "General: Event",
+            "title": "Log: Event",
             "type": "string",
-            "description": "General: Event",
+            "description": "Log: Event",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           },
           "field": {
-            "title": "General: Field",
+            "title": "Log: Field",
             "type": "string",
-            "description": "General: Field",
+            "description": "Log: Field",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           },
           "change_source": {
-            "title": "General: Change source",
+            "title": "Log: Change source",
             "type": "string",
-            "description": "General: Change source",
+            "description": "Log: Change source",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           },
           "new_value": {
-            "title": "General: New value",
+            "title": "Log: New value",
             "type": "string",
-            "description": "General: New value",
+            "description": "Log: New value",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           },
           "note": {
-            "title": "General: Log Note",
+            "title": "Log: Log Note",
             "type": "string",
-            "description": "General: Log Note",
-            "x-drofus-group": "General"
+            "description": "Log: Log Note",
+            "x-drofus-group": "Log"
           },
           "old_value": {
-            "title": "General: Old value",
+            "title": "Log: Old value",
             "type": "string",
-            "description": "General: Old value",
+            "description": "Log: Old value",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           },
           "time": {
-            "title": "General: Time",
+            "title": "Log: Time",
             "type": "string",
-            "description": "General: Time",
+            "description": "Log: Time",
             "format": "date-time",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           },
           "username": {
-            "title": "General: Username",
+            "title": "Log: Username",
             "type": "string",
-            "description": "General: Username",
+            "description": "Log: Username",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           }
         },
         "additionalProperties": {
           "properties": {
             "action_field": {
-              "title": "General: Field - Event",
+              "title": "Log: Field - Event",
               "type": "string",
-              "description": "General: Field - Event",
+              "description": "Log: Field - Event",
               "readOnly": true,
-              "x-drofus-group": "General"
+              "x-drofus-group": "Log"
             }
           }
         }
@@ -8629,12 +8810,12 @@
         ],
         "properties": {
           "occurrence_id": {
-            "title": "General: Occurrence ID",
+            "title": "Log: Occurrence ID",
             "type": "integer",
-            "description": "General: Occurrence ID",
+            "description": "Log: Occurrence ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           }
         },
         "additionalProperties": {
@@ -8802,12 +8983,12 @@
         ],
         "properties": {
           "product_id": {
-            "title": "General: Product id",
+            "title": "Log: Product id",
             "type": "integer",
-            "description": "General: Product id",
+            "description": "Log: Product id",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           }
         },
         "additionalProperties": {
@@ -8841,27 +9022,6 @@
             "readOnly": true,
             "x-drofus-group": "General"
           },
-          "planned_gross_area": {
-            "title": "Project Areas: Planned Gross area for the project",
-            "type": "number",
-            "description": "Project Areas: Planned Gross area for the project",
-            "format": "double",
-            "x-drofus-group": "Project Areas"
-          },
-          "project_designed_gross_area": {
-            "title": "Designed Areas: Project (building) designed Gross",
-            "type": "number",
-            "description": "Designed Areas: Project (building) designed Gross",
-            "format": "double",
-            "x-drofus-group": "Designed Areas"
-          },
-          "project_gross_net_factor": {
-            "title": "Project Areas: Project (building) Gross/Net factor",
-            "type": "number",
-            "description": "Project Areas: Project (building) Gross/Net factor",
-            "format": "double",
-            "x-drofus-group": "Project Areas"
-          },
           "room_level_gross_net_factor": {
             "title": "Planned Areas: Default function Gross/Net factor",
             "type": "number",
@@ -8872,6 +9032,27 @@
         },
         "additionalProperties": {
           "properties": {
+            "planned_gross_area": {
+              "title": "Project Areas: Planned Gross area for the project",
+              "type": "number",
+              "description": "Project Areas: Planned Gross area for the project",
+              "format": "double",
+              "x-drofus-group": "Project Areas"
+            },
+            "project_designed_gross_area": {
+              "title": "Designed Areas: Project (building) designed Gross",
+              "type": "number",
+              "description": "Designed Areas: Project (building) designed Gross",
+              "format": "double",
+              "x-drofus-group": "Designed Areas"
+            },
+            "project_gross_net_factor": {
+              "title": "Project Areas: Project (building) Gross/Net factor",
+              "type": "number",
+              "description": "Project Areas: Project (building) Gross/Net factor",
+              "format": "double",
+              "x-drofus-group": "Project Areas"
+            },
             "room_level_gross_net_factor_as_percent": {
               "title": "Planned Areas: Default function Gross comp as % of Net",
               "type": "number",
@@ -8920,25 +9101,18 @@
         "type": "object",
         "properties": {
           "id": {
-            "title": "General: Room ID",
+            "title": "Name and Numbers: Room ID",
             "type": "integer",
-            "description": "General: Room ID",
+            "description": "Name and Numbers: Room ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           },
           "architect_no": {
-            "title": "General: Room Number",
+            "title": "Name and Numbers: Room Number",
             "type": "string",
-            "description": "General: Room Number",
-            "x-drofus-group": "General"
-          },
-          "ceiling_height": {
-            "title": "Areas and Measurements: Ceiling Height",
-            "type": "number",
-            "description": "Areas and Measurements: Ceiling Height",
-            "format": "double",
-            "x-drofus-group": "Areas and Measurements"
+            "description": "Name and Numbers: Room Number",
+            "x-drofus-group": "Name and Numbers"
           },
           "created": {
             "title": "Log History: Created",
@@ -8949,17 +9123,17 @@
             "x-drofus-group": "Log History"
           },
           "deleted": {
-            "title": "General: DELETED",
+            "title": "Name and Numbers: DELETED",
             "type": "boolean",
-            "description": "General: DELETED",
+            "description": "Name and Numbers: DELETED",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           },
           "description": {
-            "title": "General: Room Name Description",
+            "title": "Name and Numbers: Room Name Description",
             "type": "string",
-            "description": "General: Room Name Description",
-            "x-drofus-group": "General"
+            "description": "Name and Numbers: Room Name Description",
+            "x-drofus-group": "Name and Numbers"
           },
           "designed_area": {
             "title": "Areas and Measurements: Designed Area",
@@ -8969,35 +9143,28 @@
             "x-drofus-group": "Areas and Measurements"
           },
           "drawing_name": {
-            "title": "General: Name on Drawing",
+            "title": "Name and Numbers: Name on Drawing",
             "type": "string",
-            "description": "General: Name on Drawing",
-            "x-drofus-group": "General"
+            "description": "Name and Numbers: Name on Drawing",
+            "x-drofus-group": "Name and Numbers"
           },
           "drawing_no": {
-            "title": "General: Additional Number",
+            "title": "Name and Numbers: Additional Number",
             "type": "string",
-            "description": "General: Additional Number",
-            "x-drofus-group": "General"
+            "description": "Name and Numbers: Additional Number",
+            "x-drofus-group": "Name and Numbers"
           },
           "name": {
-            "title": "General: Room Name",
+            "title": "Name and Numbers: Room Name",
             "type": "string",
-            "description": "General: Room Name",
-            "x-drofus-group": "General"
+            "description": "Name and Numbers: Room Name",
+            "x-drofus-group": "Name and Numbers"
           },
           "note": {
-            "title": "General: Note",
+            "title": "Name and Numbers: Note",
             "type": "string",
-            "description": "General: Note",
-            "x-drofus-group": "General"
-          },
-          "perimeter": {
-            "title": "Areas and Measurements: Perimeter",
-            "type": "number",
-            "description": "Areas and Measurements: Perimeter",
-            "format": "double",
-            "x-drofus-group": "Areas and Measurements"
+            "description": "Name and Numbers: Note",
+            "x-drofus-group": "Name and Numbers"
           },
           "programmed_area": {
             "title": "Areas and Measurements: Programmed Area",
@@ -9007,40 +9174,60 @@
             "x-drofus-group": "Areas and Measurements"
           },
           "project_id": {
-            "title": "General: Project ID",
+            "title": "Name and Numbers: Project ID",
             "type": "string",
-            "description": "General: Project ID",
-            "x-drofus-group": "General"
+            "description": "Name and Numbers: Project ID",
+            "x-drofus-group": "Name and Numbers"
           },
           "room_func_no": {
-            "title": "General: Room Function #",
+            "title": "Name and Numbers: Room Function #",
             "type": "string",
-            "description": "General: Room Function #",
+            "description": "Name and Numbers: Room Function #",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
           },
           "room_function_id": {
-            "title": "General: Room Function ID",
+            "title": "Name and Numbers: Room Function ID",
             "type": "integer",
-            "description": "General: Room Function ID",
+            "description": "Name and Numbers: Room Function ID",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Name and Numbers"
+          },
+          "serial_number": {
+            "title": "Name and Numbers: Serial Number",
+            "type": "string",
+            "description": "Name and Numbers: Serial Number",
+            "x-drofus-group": "Name and Numbers"
           },
           "user_room_no": {
-            "title": "General: User Room Number",
+            "title": "Name and Numbers: User Room Number",
             "type": "string",
-            "description": "General: User Room Number",
-            "x-drofus-group": "General"
+            "description": "Name and Numbers: User Room Number",
+            "x-drofus-group": "Name and Numbers"
           }
         },
         "additionalProperties": {
           "properties": {
+            "ceiling_height": {
+              "title": "Areas and Measurements: Ceiling Height",
+              "type": "number",
+              "description": "Areas and Measurements: Ceiling Height",
+              "format": "double",
+              "x-drofus-group": "Areas and Measurements"
+            },
             "full_name": {
-              "title": "General: Room Name and Room Description",
+              "title": "Name and Numbers: Room Name and Room Description",
               "type": "string",
-              "description": "General: Room Name and Room Description",
+              "description": "Name and Numbers: Room Name and Room Description",
               "readOnly": true,
-              "x-drofus-group": "General"
+              "x-drofus-group": "Name and Numbers"
+            },
+            "perimeter": {
+              "title": "Areas and Measurements: Perimeter",
+              "type": "number",
+              "description": "Areas and Measurements: Perimeter",
+              "format": "double",
+              "x-drofus-group": "Areas and Measurements"
             }
           }
         }
@@ -9080,20 +9267,6 @@
             "readOnly": true,
             "x-drofus-group": "General"
           },
-          "full_room_level_no_and_name": {
-            "title": "General: Full number and name",
-            "type": "string",
-            "description": "General: Full number and name",
-            "readOnly": true,
-            "x-drofus-group": "General"
-          },
-          "gross_area": {
-            "title": "Planned Areas: Gross",
-            "type": "number",
-            "description": "Planned Areas: Gross",
-            "format": "double",
-            "x-drofus-group": "Planned Areas"
-          },
           "gross_net_factor": {
             "title": "Planned Areas: Gross/Net factor",
             "type": "number",
@@ -9106,13 +9279,6 @@
             "type": "string",
             "description": "General: Name",
             "x-drofus-group": "General"
-          },
-          "net_area": {
-            "title": "Planned Areas: Net",
-            "type": "number",
-            "description": "Planned Areas: Net",
-            "format": "double",
-            "x-drofus-group": "Planned Areas"
           },
           "no": {
             "title": "General: Number",
@@ -9143,6 +9309,13 @@
         },
         "additionalProperties": {
           "properties": {
+            "full_room_level_no_and_name": {
+              "title": "General: Full number and name",
+              "type": "string",
+              "description": "General: Full number and name",
+              "readOnly": true,
+              "x-drofus-group": "General"
+            },
             "function_structure_name": {
               "title": "General: Function Structure",
               "type": "string",
@@ -9150,12 +9323,26 @@
               "readOnly": true,
               "x-drofus-group": "General"
             },
+            "gross_area": {
+              "title": "Planned Areas: Gross",
+              "type": "number",
+              "description": "Planned Areas: Gross",
+              "format": "double",
+              "x-drofus-group": "Planned Areas"
+            },
             "gross_net_factor_as_percent": {
               "title": "Planned Areas: Gross comp as % of Net",
               "type": "number",
               "description": "Planned Areas: Gross comp as % of Net",
               "format": "double",
               "readOnly": true,
+              "x-drofus-group": "Planned Areas"
+            },
+            "net_area": {
+              "title": "Planned Areas: Net",
+              "type": "number",
+              "description": "Planned Areas: Net",
+              "format": "double",
               "x-drofus-group": "Planned Areas"
             },
             "number_and_name": {
@@ -9187,12 +9374,12 @@
         ],
         "properties": {
           "level_id": {
-            "title": "General: ID",
+            "title": "Log: ID",
             "type": "integer",
-            "description": "General: ID",
+            "description": "Log: ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           }
         },
         "additionalProperties": {
@@ -9253,9 +9440,9 @@
             "x-drofus-group": "General"
           },
           "planned_gross_net_factor": {
-            "title": "General: Planned Gross/Net factor",
+            "title": "General: Programmed Gross/Net factor",
             "type": "number",
-            "description": "General: Planned Gross/Net factor",
+            "description": "General: Programmed Gross/Net factor",
             "format": "double",
             "x-drofus-group": "General"
           }
@@ -9344,12 +9531,12 @@
         ],
         "properties": {
           "room_id": {
-            "title": "General: Room ID",
+            "title": "Log: Room ID",
             "type": "integer",
-            "description": "General: Room ID",
+            "description": "Log: Room ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           }
         },
         "additionalProperties": {
@@ -9363,12 +9550,12 @@
         "type": "object",
         "properties": {
           "id": {
-            "title": "General: Template ID",
+            "title": "Template details: Template ID",
             "type": "integer",
-            "description": "General: Template ID",
+            "description": "Template details: Template ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Template details"
           },
           "created": {
             "title": "Log History: Created",
@@ -9379,35 +9566,41 @@
             "x-drofus-group": "Log History"
           },
           "description": {
-            "title": "General: Description",
+            "title": "Template details: Description",
             "type": "string",
-            "description": "General: Description",
-            "x-drofus-group": "General"
+            "description": "Template details: Description",
+            "x-drofus-group": "Template details"
           },
           "name": {
-            "title": "General: Template Name",
+            "title": "Template details: Template Name",
             "type": "string",
-            "description": "General: Template Name",
-            "x-drofus-group": "General"
+            "description": "Template details: Template Name",
+            "x-drofus-group": "Template details"
           },
           "note": {
-            "title": "General: Note",
+            "title": "Template details: Note",
             "type": "string",
-            "description": "General: Note",
-            "x-drofus-group": "General"
+            "description": "Template details: Note",
+            "x-drofus-group": "Template details"
           },
           "programmed_area": {
-            "title": "General: Standard Area",
+            "title": "Template details: Standard Area",
             "type": "number",
-            "description": "General: Standard Area",
+            "description": "Template details: Standard Area",
             "format": "double",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Template details"
+          },
+          "project_id": {
+            "title": "Template details: Project ID",
+            "type": "string",
+            "description": "Template details: Project ID",
+            "x-drofus-group": "Template details"
           },
           "room_func_no": {
-            "title": "General: Code",
+            "title": "Template details: Code",
             "type": "string",
-            "description": "General: Code",
-            "x-drofus-group": "General"
+            "description": "Template details: Code",
+            "x-drofus-group": "Template details"
           }
         },
         "additionalProperties": false
@@ -9424,12 +9617,12 @@
         ],
         "properties": {
           "standard_room_id": {
-            "title": "General: Template ID",
+            "title": "Log: Template ID",
             "type": "integer",
-            "description": "General: Template ID",
+            "description": "Log: Template ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           }
         },
         "additionalProperties": {
@@ -9461,39 +9654,39 @@
         "type": "object",
         "properties": {
           "id": {
-            "title": "General: ID",
+            "title": "Sub Item: ID",
             "type": "integer",
-            "description": "General: ID",
+            "description": "Sub Item: ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Sub Item"
           },
           "parent_id": {
-            "title": "General: Sub item to",
+            "title": "Sub Item: Sub item to",
             "type": "integer",
-            "description": "General: Sub item to",
+            "description": "Sub Item: Sub item to",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Sub Item"
           },
           "quantity": {
-            "title": "General: Quantity",
+            "title": "Sub Item: Quantity",
             "type": "integer",
-            "description": "General: Quantity",
+            "description": "Sub Item: Quantity",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Sub Item"
           },
           "quantity_calculate": {
-            "title": "General: Calculate Quantity",
+            "title": "Sub Item: Calculate Quantity",
             "type": "boolean",
-            "description": "General: Calculate Quantity",
-            "x-drofus-group": "General"
+            "description": "Sub Item: Calculate Quantity",
+            "x-drofus-group": "Sub Item"
           },
           "sub_id": {
-            "title": "General: Sub Item",
+            "title": "Sub Item: Sub Item",
             "type": "integer",
-            "description": "General: Sub Item",
+            "description": "Sub Item: Sub Item",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Sub Item"
           }
         },
         "additionalProperties": false
@@ -9577,12 +9770,12 @@
         ],
         "properties": {
           "system_id": {
-            "title": "General: System ID",
+            "title": "Log: System ID",
             "type": "integer",
-            "description": "General: System ID",
+            "description": "Log: System ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Log"
           }
         },
         "additionalProperties": {
@@ -9619,63 +9812,63 @@
         "type": "object",
         "properties": {
           "id": {
-            "title": "General: ID",
+            "title": "Room Template Occurrence: ID",
             "type": "integer",
-            "description": "General: ID",
+            "description": "Room Template Occurrence: ID",
             "format": "int32",
             "readOnly": true,
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           },
           "comment": {
-            "title": "General: Comment",
+            "title": "Room Template Occurrence: Comment",
             "type": "string",
-            "description": "General: Comment",
-            "x-drofus-group": "General"
+            "description": "Room Template Occurrence: Comment",
+            "x-drofus-group": "Room Template Occurrence"
           },
           "equipment_list_type_id": {
-            "title": "General: Item List Type ID",
+            "title": "Room Template Occurrence: Item List Type ID",
             "type": "integer",
-            "description": "General: Item List Type ID",
+            "description": "Room Template Occurrence: Item List Type ID",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           },
           "item_id": {
-            "title": "General: Item ID",
+            "title": "Room Template Occurrence: Item ID",
             "type": "integer",
-            "description": "General: Item ID",
+            "description": "Room Template Occurrence: Item ID",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           },
           "parent_id": {
-            "title": "General: Parent ID",
+            "title": "Room Template Occurrence: Parent ID",
             "type": "integer",
-            "description": "General: Parent ID",
+            "description": "Room Template Occurrence: Parent ID",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           },
           "quantity": {
-            "title": "General: Quantity",
+            "title": "Room Template Occurrence: Quantity",
             "type": "integer",
-            "description": "General: Quantity",
+            "description": "Room Template Occurrence: Quantity",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           },
           "room_template_id": {
-            "title": "General: Template ID",
+            "title": "Room Template Occurrence: Template ID",
             "type": "integer",
-            "description": "General: Template ID",
+            "description": "Room Template Occurrence: Template ID",
             "format": "int32",
-            "x-drofus-group": "General"
+            "x-drofus-group": "Room Template Occurrence"
           }
         },
         "additionalProperties": {
           "properties": {
             "is_sub_occurrence": {
-              "title": "General: Is sub item",
+              "title": "Room Template Occurrence: Is sub item",
               "type": "boolean",
-              "description": "General: Is sub item",
+              "description": "Room Template Occurrence: Is sub item",
               "readOnly": true,
-              "x-drofus-group": "General"
+              "x-drofus-group": "Room Template Occurrence"
             }
           }
         }
