@@ -1,3 +1,9 @@
+# Branching
+
+Open every pull request against `develop`, never `master`. See [AGENTS.md](../AGENTS.md) for the branch and release flow.
+
+---
+
 # Extension Methods Sync Pattern Guidance
 
 **dRofusClient*Extensions Sync Method Policy**
