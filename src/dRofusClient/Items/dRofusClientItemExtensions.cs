@@ -128,7 +128,7 @@ public static class dRofusClientItemExtensions
 
         var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
         var response = await client.HttpClient.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await response.EnsureSuccessWithBodyAsync(cancellationToken);
         return await response.Content.ReadFromJsonAsync<Files.FileUploadResponse>(cancellationToken) ?? new Files.FileUploadResponse();
     }
 
@@ -141,7 +141,7 @@ public static class dRofusClientItemExtensions
         var url = $"/api/{db}/{pr}/" + dRofusType.Items.CombineToRequest(itemId, "files", fileId.ToString());
         var request = new HttpRequestMessage(HttpMethod.Post, url);
         var response = await client.HttpClient.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await response.EnsureSuccessWithBodyAsync(cancellationToken);
     }
 
     /// <summary>
@@ -153,7 +153,7 @@ public static class dRofusClientItemExtensions
         var url = $"/api/{db}/{pr}/" + dRofusType.Items.CombineToRequest(itemId, "files", fileId.ToString());
         var request = new HttpRequestMessage(HttpMethod.Delete, url);
         var response = await client.HttpClient.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await response.EnsureSuccessWithBodyAsync(cancellationToken);
     }
 
     /// <summary>
