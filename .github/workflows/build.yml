@@ -1,0 +1,149 @@
+# Reusable workflow: computes the version, runs the unit tests, and builds and packs
+# every NuGet package. Called by ci.yml (pull requests) and onPushMaster.yml (releases).
+# Packages are uploaded as artifacts named revit-*-packages and core-packages.
+
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        description: "stable (x.y.z) or beta (x.y.z-beta.n)"
+        required: true
+        type: string
+    outputs:
+      version:
+        description: "The computed package version"
+        value: ${{ jobs.version.outputs.version }}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Compute version
+      id: version
+      run: |
+        version="$(.github/scripts/version.sh '${{ inputs.channel }}')"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "### Version \`$version\` (${{ inputs.channel }})" >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    runs-on: windows-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 8.0.x
+
+    - name: Authenticate nuget feed
+      run: dotnet nuget add source --username kristoffer-tungland --password ${{ secrets.GITHUB_TOKEN }} --store-password-in-clear-text --name github "https://nuget.pkg.github.com/kristoffer-tungland/index.json"
+      working-directory: src
+
+    # Integration tests need a live dRofus database and are not run here.
+    - name: Test dRofusClient
+      run: dotnet test dRofusClient.Tests/dRofusClient.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+      working-directory: src
+
+    - name: Test dRofusClient.Windows
+      run: dotnet test dRofusClient.Windows.Tests/dRofusClient.Windows.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+      working-directory: src
+
+  build-revit:
+    needs: version
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        revit_config:
+          - Release 2021
+          - Release 2022
+          - Release 2023
+          - Release 2024
+          - Release 2025
+          - Release 2026
+          - Release 2027
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 8.0.x
+
+    - name: Authenticate nuget feed
+      run: dotnet nuget add source --username kristoffer-tungland --password ${{ secrets.GITHUB_TOKEN }} --store-password-in-clear-text --name github "https://nuget.pkg.github.com/kristoffer-tungland/index.json"
+      working-directory: src
+
+    - name: Build dRofusClient.Revit
+      run: dotnet build dRofusClient.Revit/dRofusClient.Revit.csproj --configuration "${{ matrix.revit_config }}" -p:Version=${{ env.VERSION }}
+      working-directory: src
+
+    - name: Pack dRofusClient.Revit
+      run: dotnet pack dRofusClient.Revit/dRofusClient.Revit.csproj --no-build --configuration "${{ matrix.revit_config }}" -p:Version=${{ env.VERSION }} --output "./nupkgs/${{ matrix.revit_config }}"
+      working-directory: src
+
+    - name: Upload NuGet packages
+      uses: actions/upload-artifact@v4
+      with:
+        name: revit-${{ matrix.revit_config }}-packages
+        path: src/nupkgs/${{ matrix.revit_config }}/*.nupkg
+        if-no-files-found: error
+        retention-days: 1
+
+  build-core:
+    needs: version
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    strategy:
+      matrix:
+        project:
+          - dRofusClient
+          - dRofusClient.Windows
+          - dRofusClient.WindowsCredentials
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 8.0.x
+
+    - name: Restore
+      run: dotnet restore ${{ matrix.project }}/${{ matrix.project }}.csproj
+      working-directory: src
+
+    - name: Build
+      run: dotnet build ${{ matrix.project }}/${{ matrix.project }}.csproj --no-restore --configuration Release -p:Version=${{ env.VERSION }}
+      working-directory: src
+
+    - name: Pack
+      run: dotnet pack ${{ matrix.project }}/${{ matrix.project }}.csproj --no-build --configuration Release -p:Version=${{ env.VERSION }} --output ./nupkgs
+      working-directory: src
+
+    - name: Upload NuGet packages
+      uses: actions/upload-artifact@v4
+      with:
+        name: core-${{ matrix.project }}-packages
+        path: src/nupkgs/*.nupkg
+        if-no-files-found: error
+        retention-days: 1

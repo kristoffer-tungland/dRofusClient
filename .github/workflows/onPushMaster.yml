@@ -1,170 +1,61 @@
-# This workflow will build a .NET project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net
+# Release workflow.
+#
+#   push to develop -> beta version (x.y.z-beta.n), published as a prerelease
+#   push to master  -> stable version (x.y.z), published as a release
+#
+# Both publish to GitHub Packages and NuGet.org and create a GitHub release.
+#
+# Keep this file name: the NuGet.org trusted publishing policy is bound to
+# "onPushMaster.yml". Renaming the file requires updating that policy first.
 
-name: .NET
+name: Release
 
 on:
   push:
-    branches: [ "master" ]
-    tags:
-      - "v*"
+    branches: [ "master", "develop" ]
 
 permissions:
   contents: read
   packages: read
 
+# Never run two releases of the same branch at once, and never cancel one midway.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   build:
-    runs-on: windows-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-    strategy:
-      matrix:
-        revit_config:
-          - Release 2021
-          - Release 2022
-          - Release 2023
-          - Release 2024
-          - Release 2025
-          - Release 2026
-          - Release 2027
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-
-    - name: Application Version
-      id: version
-      uses: paulhatch/semantic-version@v5.0.2
-      with:
-        tag_prefix: "v"
-        version_format: "${major}.${minor}.${patch}"
-        search_commit_body: true
-
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v3
-      with:
-        dotnet-version: 8.0.x
-
-    - name: Authenticate nuget feed
-      run: dotnet nuget add source --username kristoffer-tungland --password ${{ secrets.GITHUB_TOKEN }} --store-password-in-clear-text --name github "https://nuget.pkg.github.com/kristoffer-tungland/index.json"
-      working-directory: src
-
-    # Build and pack dRofusClient.Revit for each Revit configuration
-    - name: Build dRofusClient.Revit
-      run: dotnet build dRofusClient.Revit/dRofusClient.Revit.csproj --configuration "${{ matrix.revit_config }}" -p:Version=${{ steps.version.outputs.version }}
-      working-directory: src
-
-    - name: Pack dRofusClient.Revit
-      run: dotnet pack dRofusClient.Revit/dRofusClient.Revit.csproj --no-build --configuration "${{ matrix.revit_config }}" -p:Version=${{ steps.version.outputs.version }} --output "./nupkgs/${{ matrix.revit_config }}"
-      working-directory: src
-
-    - name: Upload NuGet packages
-      uses: actions/upload-artifact@v4
-      with:
-        name: revit-${{ matrix.revit_config }}-packages
-        path: src/nupkgs/${{ matrix.revit_config }}/*.nupkg
-        retention-days: 1
-
-  build-core:
-    runs-on: windows-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-
-    - name: Application Version
-      id: version
-      uses: paulhatch/semantic-version@v5.0.2
-      with:
-        tag_prefix: "v"
-        version_format: "${major}.${minor}.${patch}"
-        search_commit_body: true
-
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v3
-      with:
-        dotnet-version: 8.0.x
-
-    # dRofusClient steps
-    - name: Restore dRofusClient
-      run: dotnet restore dRofusClient/dRofusClient.csproj
-      working-directory: src
-      
-    - name: Build dRofusClient
-      run: dotnet build dRofusClient/dRofusClient.csproj --no-restore --configuration Release -p:Version=${{ steps.version.outputs.version }}
-      working-directory: src
-      
-    - name: Pack dRofusClient
-      run: dotnet pack dRofusClient/dRofusClient.csproj --no-build --configuration Release -p:Version=${{ steps.version.outputs.version }} --output ./nupkgs
-      working-directory: src
-
-    # dRofusClient.Windows steps
-    - name: Restore dRofusClient.Windows
-      run: dotnet restore dRofusClient.Windows/dRofusClient.Windows.csproj
-      working-directory: src
-      
-    - name: Build dRofusClient.Windows
-      run: dotnet build dRofusClient.Windows/dRofusClient.Windows.csproj --no-restore --configuration Release -p:Version=${{ steps.version.outputs.version }}
-      working-directory: src
-      
-    - name: Pack dRofusClient.Windows
-      run: dotnet pack dRofusClient.Windows/dRofusClient.Windows.csproj --no-build --configuration Release -p:Version=${{ steps.version.outputs.version }} --output ./nupkgs
-      working-directory: src
-
-    # dRofusClient.WindowsCredentials steps
-    - name: Restore dRofusClient.WindowsCredentials
-      run: dotnet restore dRofusClient.WindowsCredentials/dRofusClient.WindowsCredentials.csproj
-      working-directory: src
-      
-    - name: Build dRofusClient.WindowsCredentials
-      run: dotnet build dRofusClient.WindowsCredentials/dRofusClient.WindowsCredentials.csproj --no-restore --configuration Release -p:Version=${{ steps.version.outputs.version }}
-      working-directory: src
-      
-    - name: Pack dRofusClient.WindowsCredentials
-      run: dotnet pack dRofusClient.WindowsCredentials/dRofusClient.WindowsCredentials.csproj --no-build --configuration Release -p:Version=${{ steps.version.outputs.version }} --output ./nupkgs
-      working-directory: src
-
-    - name: Upload NuGet packages
-      uses: actions/upload-artifact@v4
-      with:
-        name: core-packages
-        path: src/nupkgs/*.nupkg
-        retention-days: 1
+    uses: ./.github/workflows/build.yml
+    with:
+      channel: ${{ github.ref_name == 'master' && 'stable' || 'beta' }}
 
   publish:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [build, build-core]
+    needs: [build]
     runs-on: windows-latest
     permissions:
       contents: write
       packages: write
       id-token: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      PRERELEASE: ${{ github.ref_name != 'master' }}
     steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
     - name: Setup .NET
-      uses: actions/setup-dotnet@v3
+      uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 8.0.x
 
     - name: Authenticate nuget feed
       run: dotnet nuget add source --username kristoffer-tungland --password ${{ secrets.GITHUB_TOKEN }} --store-password-in-clear-text --name github "https://nuget.pkg.github.com/kristoffer-tungland/index.json"
 
-    - name: Download Revit packages
+    - name: Download packages
       uses: actions/download-artifact@v4
       with:
-        pattern: revit-*-packages
-        path: all-packages/revit-packages
-
-    - name: Download Core packages
-      uses: actions/download-artifact@v4
-      with:
-        name: core-packages
-        path: all-packages/core-packages
+        pattern: "*-packages"
+        path: all-packages
 
     - name: Push all packages to GitHub
       run: |
@@ -197,15 +88,20 @@ jobs:
         }
       shell: pwsh
 
-    - id: "release"
-      name: "Automatic Release"
-      uses: "marvinpinto/action-automatic-releases@latest"
-      with:
-        repo_token: "${{ secrets.GITHUB_TOKEN }}"
-        automatic_release_tag: "v${{ needs.build.outputs.version }}"
-        prerelease: false
-        title: "Release ${{ needs.build.outputs.version }}"
-        files: |
-          LICENSE.txt
-          README.md
-          all-packages/**/*.nupkg
+    - name: Create GitHub release
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        $tag = "v$env:VERSION"
+        $files = @("LICENSE.txt", "README.md") + @(Get-ChildItem -Path "all-packages" -Filter "*.nupkg" -Recurse | ForEach-Object { $_.FullName })
+        gh release view $tag *> $null
+        if ($LASTEXITCODE -eq 0) {
+          Write-Host "Release $tag already exists; uploading assets only"
+          gh release upload $tag @files --clobber
+        } else {
+          $flags = @("--target", "${{ github.sha }}", "--title", "Release $env:VERSION", "--generate-notes")
+          if ($env:PRERELEASE -eq "true") { $flags += "--prerelease" } else { $flags += "--latest" }
+          gh release create $tag @files @flags
+        }
+        if ($LASTEXITCODE -ne 0) { throw "Creating the GitHub release failed" }
+      shell: pwsh

@@ -153,7 +153,7 @@ internal sealed class dRofusClient : IdRofusClient, IDisposable
         ) where TResult : dRofusDto, new()
     {
         var response = await SendResponse(method, route, options, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await response.EnsureSuccessWithBodyAsync(cancellationToken);
 
         if (method == HttpMethod.Delete)
             return new TResult();
@@ -202,7 +202,7 @@ internal sealed class dRofusClient : IdRofusClient, IDisposable
 
         var request = new HttpRequestMessage(method, nextLink);
         var nextResponse = await _httpClient.SendAsync(request, cancellationToken);
-        nextResponse.EnsureSuccessStatusCode();
+        await nextResponse.EnsureSuccessWithBodyAsync(cancellationToken);
         var nextItems = await nextResponse.Content.ReadFromJsonAsync<List<TResult>>(cancellationToken)
             ?? throw new NullReferenceException("Failed to read content from response.");
 
@@ -237,19 +237,23 @@ internal sealed class dRofusClient : IdRofusClient, IDisposable
 
             var response = await _httpClient.SendAsync(request, cancellationToken);
             
-            response.EnsureSuccessStatusCode();
+            await response.EnsureSuccessWithBodyAsync(cancellationToken);
             return response;
         }
         catch (HttpRequestException requestException)
         {
-            if (requestException.Message.Contains(((int)System.Net.HttpStatusCode.Unauthorized).ToString()))
+            var isUnauthorized = requestException is dRofusClientHttpException httpException
+                ? httpException.StatusCode == System.Net.HttpStatusCode.Unauthorized
+                : requestException.Message.Contains(((int)System.Net.HttpStatusCode.Unauthorized).ToString());
+
+            if (isUnauthorized)
             {
                 await HandleLoginPromptAsync(cancellationToken);
                 request = BuildRequest(method, route, options);
 
                 var response = await _httpClient.SendAsync(request, cancellationToken);
 
-                response.EnsureSuccessStatusCode();
+                await response.EnsureSuccessWithBodyAsync(cancellationToken);
                 return response;
             }
             throw;

@@ -13,6 +13,12 @@ C# library for interacting with the [dRofus](https://drofus.com) API.
 dotnet add package dRofusClient
 ```
 
+Prerelease (beta) builds from the `develop` branch are published too:
+
+```sh
+dotnet add package dRofusClient --prerelease
+```
+
 ## Getting started
 
 The simplest way to create a client is through `dRofusClientFactory`. The integration tests (`src/dRofusClient.Integration.Tests`) create a client that connects to a live dRofus test database and are good references for more complete examples.
@@ -118,9 +124,18 @@ var configs = client.GetAttributeConfigurations(AttributeConfigType.RevitOccurre
 
 Contributions are welcome! Please open issues or submit pull requests.
 
+### Branches and releases
+
+- `develop` is the default target for all pull requests. Every merge publishes a **beta** version, such as `1.0.21-beta.4`.
+- `master` holds released code. Merging `develop` into `master` (with a merge commit) publishes a **stable** version, such as `1.0.21`.
+- Every pull request must pass the `ci-passed` check (unit tests plus building and packing all packages) before it can be merged.
+- Versions come from `.github/scripts/version.sh`: the latest stable `vX.Y.Z` tag, bumped by a patch, or by a minor or major version when a commit message contains `(MINOR)` or `(MAJOR)`.
+
+See [AGENTS.md](AGENTS.md) for the full workflow, including the rules for coding agents.
+
 ### NuGet.org trusted publishing
 
-The master/tag publishing workflow uses [NuGet trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
+The release workflow (`onPushMaster.yml`, which publishes from both `master` and `develop`) uses [NuGet trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
 instead of a stored NuGet API key. Before running it:
 
 1. Sign in to nuget.org with the account that will authenticate publishing and create a **Trusted Publishing** policy.
@@ -137,19 +152,18 @@ instead of a stored NuGet API key. Before running it:
    `NUGET_USER` containing the authenticating account's actual **nuget.org profile username**, not an email address
    or an assumed GitHub username. For an organization-owned policy, use the member account that created the policy.
 3. Confirm the policy is active and covers all package IDs and their owners before incorporating the workflow change
-   into `master`. A push to `master` or a matching `v*` tag starts publishing automatically.
+   into `master`. A push to `master` or `develop` starts publishing automatically.
    After a successful trusted publish, remove the unused `NUGET_API_KEY` repository secret.
    The existing `TOKEN` secret is still used for GitHub Packages and is not replaced by this migration.
 
 `NuGet/login@v1` exchanges the publishing job's GitHub OIDC token for a temporary API key immediately before
 pushing to NuGet.org. Only that job has `id-token: write`; build jobs retain read-only repository/package access.
-The temporary key expires after one hour. Build configurations, semantic versioning, package destinations,
-duplicate handling, and automatic release behavior are otherwise unchanged. A failed NuGet push stops the job
+The temporary key expires after one hour. A failed NuGet push stops the job
 so it cannot create a release after only partially publishing packages.
 
 Pull requests build and validate package artifacts without pushing to either feed, requesting NuGet OIDC
-credentials, or creating releases. Their validation job retains the required `publish` status-check name.
-External publishing runs only on pushes to `master` or matching `v*` tags.
+credentials, or creating releases. Their final job is the required `ci-passed` status check.
+External publishing runs only on pushes to `master` or `develop`.
 
 Rerunning an older failed Actions run uses its original workflow revision, including the expired-key authentication;
 it does not pick up this change. Recover the failed version using a run whose revision contains this migration,

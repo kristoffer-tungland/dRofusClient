@@ -1,0 +1,62 @@
+# Pull request checks. Runs on every PR to develop or master.
+#
+# Branch rulesets require the single "ci-passed" check, which only succeeds when the
+# unit tests pass and every package builds, packs and validates. Add new jobs to
+# build.yml (or to the needs list below) instead of adding more required checks.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [ "develop", "master" ]
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      channel: beta
+
+  ci-passed:
+    if: always()
+    needs: [build]
+    runs-on: windows-latest
+    steps:
+    - name: Fail if the build or tests failed
+      if: needs.build.result != 'success'
+      run: |
+        Write-Host "Build result: ${{ needs.build.result }}"
+        exit 1
+      shell: pwsh
+
+    - name: Download packages
+      uses: actions/download-artifact@v4
+      with:
+        pattern: "*-packages"
+        path: all-packages
+
+    - name: Validate NuGet packages without publishing
+      run: |
+        $packages = @(Get-ChildItem -Path "all-packages" -Filter "*.nupkg" -Recurse -File -ErrorAction Stop)
+        if ($packages.Count -eq 0) {
+          throw "No NuGet packages found"
+        }
+        foreach ($package in $packages) {
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+            if (@($archive.Entries | Where-Object { $_.FullName -like "*.nuspec" }).Count -ne 1) {
+              throw "Expected one NuGet manifest in $($package.Name)"
+            }
+          } finally {
+            $archive.Dispose()
+          }
+          Write-Host "Validated $($package.Name)"
+        }
+      shell: pwsh

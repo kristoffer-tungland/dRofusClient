@@ -105,7 +105,7 @@ public static class dRofusClientSystemExtensions
                 Content = new StringContent(Json.Serialize(body), System.Text.Encoding.UTF8, "application/json")
             };
             var response = await client.HttpClient.SendAsync(request, cancellationToken);
-            response.EnsureSuccessStatusCode();
+            await response.EnsureSuccessWithBodyAsync(cancellationToken);
         }
     }
 
@@ -130,7 +130,7 @@ public static class dRofusClientSystemExtensions
         var url = $"/api/{db}/{pr}/" + dRofusType.Systems.CombineToRequest(systemId, "components", occurrenceId.ToString());
         var request = new HttpRequestMessage(HttpMethod.Delete, url);
         var response = await client.HttpClient.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await response.EnsureSuccessWithBodyAsync(cancellationToken);
     }
 
     /// <summary>
